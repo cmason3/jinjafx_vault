@@ -1,6 +1,7 @@
 ## CHANGELOG
 
 ### [v0.3.8] - In Development
+- Upgraded bootstrap from v5.3.8 to v5.3.9
 - Upgraded golang.org/x/crypto v0.58.0 => v0.59.0
 - Upgraded golang.org/x/sys v0.49.0 => v0.50.0
 - Upgraded golang.org/x/term v0.47.0 => v0.48.0
