@@ -1,5 +1,10 @@
 ## CHANGELOG
 
+### [v0.3.8] - In Development
+- Upgraded golang.org/x/crypto v0.58.0 => v0.59.0
+- Upgraded golang.org/x/sys v0.49.0 => v0.50.0
+- Upgraded golang.org/x/term v0.47.0 => v0.48.0
+
 ### [v0.3.7] - November 2, 2026
 - Fixed an issue where user expiry via chage wasn't working
 - Further cosmetic enhancements to the web interface
@@ -69,6 +74,7 @@
 - Initial release
 
 
+[v0.3.8]: https://github.com/cmason3/jinjafx_vault/compare/v0.3.7...v0.3.8
 [v0.3.7]: https://github.com/cmason3/jinjafx_vault/compare/v0.3.6...v0.3.7
 [v0.3.6]: https://github.com/cmason3/jinjafx_vault/compare/v0.3.5...v0.3.6
 [v0.3.5]: https://github.com/cmason3/jinjafx_vault/compare/v0.3.4...v0.3.5
