@@ -1,5 +1,10 @@
 ## CHANGELOG
 
+### [v0.4.0] - In Development
+- Hide "TLS handshake error" messages unless verbose logging is enabled
+- Removed old DHE based ciphers from TLS 1.2
+- Added Hybrid PQC TLS Curve SecP384r1MLKEM1024
+
 ### [v0.3.8] - December 9, 2026
 - Upgraded bootstrap from v5.3.8 to v5.3.9
 - Upgraded golang.org/x/crypto v0.58.0 => v0.60.0
@@ -75,6 +80,7 @@
 - Initial release
 
 
+[v0.4.0]: https://github.com/cmason3/jinjafx_vault/compare/v0.3.8...v0.4.0
 [v0.3.8]: https://github.com/cmason3/jinjafx_vault/compare/v0.3.7...v0.3.8
 [v0.3.7]: https://github.com/cmason3/jinjafx_vault/compare/v0.3.6...v0.3.7
 [v0.3.6]: https://github.com/cmason3/jinjafx_vault/compare/v0.3.5...v0.3.6

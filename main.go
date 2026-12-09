@@ -15,6 +15,12 @@
  * OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
  */
 
+/*
+ * ORDER of TLS Certs fixed by server in wrong order?
+ * Can we remove UUID and upgrade json to v2?
+ * Can we also remove base58?
+ */
+
 package main
 
 import (
@@ -55,7 +61,7 @@ const Version = "0.4.0"
 
 var args struct {
   listen, tlsCrt, tlsKey string
-  tls, webui, xff, insecure bool
+  tls, webui, xff, verbose, insecure bool
   idle time.Duration
   rlimit []int
   port int
@@ -113,12 +119,20 @@ type httpWriter struct {
   remoteHost, remoteUser string
   statusCode int
 }
-func responseWriter(w http.ResponseWriter) *httpWriter {
-  return &httpWriter { w, "", "", http.StatusOK }
-}
 func (w *httpWriter) WriteHeader(statusCode int) {
   w.statusCode = statusCode
   w.ResponseWriter.WriteHeader(w.statusCode)
+}
+
+type customLogger struct {
+  verbose bool
+}
+func (l *customLogger) Write(p []byte) (int, error) {
+  m := string(p)
+  if l.verbose || !strings.Contains(m, "TLS handshake error") {
+    log.Print(m)
+  }
+  return len(p), nil
 }
 
 func slog(f string, a ...any) {
@@ -138,7 +152,7 @@ func ternary[T any](c bool, t, f T) T {
 
 func logRequest(h http.Handler) http.HandlerFunc {
   return func(w http.ResponseWriter, r *http.Request) {
-    _w := responseWriter(w)
+    _w := &httpWriter { w, "", "", http.StatusOK }
 
     if args.xff && r.Header.Get("X-Forwarded-For") != "" {
       _w.remoteHost = r.Header.Get("X-Forwarded-For")
@@ -1527,6 +1541,7 @@ func main() {
     fmt.Fprintf(os.Stderr, "   -tls.key <vault.key>         TLS Private Key\n")
     fmt.Fprintf(os.Stderr, "  -webui                        Enable Web Interface\n")
     fmt.Fprintf(os.Stderr, "  -xff                          Use X-Forwarded-For in Logs\n")
+    fmt.Fprintf(os.Stderr, "  -v                            Enable Verbose Logging\n")
     fmt.Fprintf(os.Stderr, "  -k                            Allow Insecure LDAPS\n\n")
     fmt.Fprintf(os.Stderr, "Environment Variables:\n")
     fmt.Fprintf(os.Stderr, "  JFX_VAULT_KEY                 JinjaFx Vault Key\n\n")
@@ -1588,6 +1603,7 @@ func main() {
   flag.BoolVar(&args.webui, "webui", false, "")
   flag.BoolVar(&args.xff, "xff", false, "")
   flag.BoolVar(&args.insecure, "k", false, "")
+  flag.BoolVar(&args.verbose, "v", false, "")
   flag.Parse()
 
   if (len(flag.Args()) > 0) || (action == 0) || (action & (action - 1) != 0) ||
@@ -1726,6 +1742,7 @@ func main() {
     s := &http.Server {
       Addr: fmt.Sprintf("%s:%d", args.listen, args.port),
       Handler: logRequest(mux),
+      ErrorLog: log.New(&customLogger { args.verbose || debug }, "", 0),
       ReadTimeout: time.Second * 15,
       WriteTimeout: time.Second * 30,
       IdleTimeout: time.Second * 120,
@@ -1747,15 +1764,15 @@ func main() {
           tls.CurveP384,
         },
         CipherSuites: []uint16 {
-          tls.TLS_CHACHA20_POLY1305_SHA256,
-          tls.TLS_AES_256_GCM_SHA384,
           tls.TLS_AES_128_GCM_SHA256,
-          tls.TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256,
-          tls.TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256,
-          tls.TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384,
-          tls.TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384,
-          tls.TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256,
+          tls.TLS_AES_256_GCM_SHA384,
+          tls.TLS_CHACHA20_POLY1305_SHA256,
           tls.TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256,
+          tls.TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256,
+          tls.TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384,
+          tls.TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384,
+          tls.TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256,
+          tls.TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256,
         },
       }
 
