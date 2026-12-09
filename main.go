@@ -16,7 +16,6 @@
  */
 
 /*
- * ORDER of TLS Certs fixed by server in wrong order?
  * Can we remove UUID and upgrade json to v2?
  * Can we also remove base58?
  */
