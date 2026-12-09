@@ -1,6 +1,6 @@
 ## CHANGELOG
 
-### [v0.3.8] - In Development
+### [v0.3.8] - December 9, 2026
 - Upgraded bootstrap from v5.3.8 to v5.3.9
 - Upgraded golang.org/x/crypto v0.58.0 => v0.60.0
 - Upgraded golang.org/x/sys v0.49.0 => v0.50.0
