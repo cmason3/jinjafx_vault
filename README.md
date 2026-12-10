@@ -22,9 +22,11 @@ Options:
   -tls                          Enable Transport Layer Security
    -tls.crt <vault.crt>         TLS Certificate Chain
    -tls.key <vault.crt>         TLS Private Key
+   -hsts                        Enable HSTS for Web Interface
   -webui                        Enable Web Interface
   -xff                          Use X-Forwarded-For in Logs
-  -k                            Allow Insecure LDAPS
+  -v                            Enable Verbose Logging
+  -k                            Ignore Certificate Validation for LDAPS
 
 Environment Variables:
   JFX_VAULT_KEY                 JinjaFx Vault Key
@@ -45,7 +47,7 @@ Description=JinjaFx Vault
 
 [Service]
 Environment="JFX_VAULT_KEY=<KEY>"
-ExecStart=/usr/local/bin/jinjafx_vault -serve <jinjafx.vault> -tls -tls.crt <vault.crt> -tls.key <vault.key> -webui
+ExecStart=/usr/local/bin/jinjafx_vault -serve <jinjafx.vault> -tls -tls.crt <vault.crt> -tls.key <vault.key> -webui -hsts
 Restart=on-success
 
 [Install]
