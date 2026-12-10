@@ -1,9 +1,18 @@
-## CHANGELOG
+# CHANGELOG
 
 ### [v0.4.0] - In Development
-- Hide "TLS handshake error" messages unless verbose logging is enabled
+- Updated minimum Go version to 1.27
+- Migrated from `encoding/json` to `encoding/json/v2`
+- Migrated from `github.com/akamensky/base58` to `internal/base58`
+- Migrated from `github.com/google/uuid` to stdlib `uuid`
+- Added command line argument `-v` to enable verbose logging
+- Added command line argument `-hsts` to enable HSTS with TLS
+- We now hide "TLS handshake error" messages unless verbose logging is enabled
+- Added Hybrid PQC TLS Curve SecP384r1MLKEM1024 to TLS Curve options
 - Removed old DHE based ciphers from TLS 1.2
-- Added Hybrid PQC TLS Curve SecP384r1MLKEM1024
+- Upgraded golang.org/x/crypto v0.60.0 => v0.61.0
+- Upgraded golang.org/x/sys v0.50.0 => v0.51.0
+- Upgraded golang.org/x/term v0.48.0 => v0.49.0
 
 ### [v0.3.8] - December 9, 2026
 - Upgraded bootstrap from v5.3.8 to v5.3.9

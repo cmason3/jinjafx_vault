@@ -15,11 +15,6 @@
  * OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
  */
 
-/*
- * Can we remove UUID and upgrade json to v2?
- * Can we also remove base58?
- */
-
 package main
 
 import (
@@ -29,6 +24,7 @@ import (
   "log"
   "time"
   "flag"
+  "uuid"
   "sync"
   "bytes"
   "embed"
@@ -46,21 +42,21 @@ import (
   "crypto/cipher"
   "path/filepath"
   "html/template"
-  "encoding/json"
   "encoding/binary"
+  "encoding/json/v2"
+  "encoding/json/jsontext"
   "golang.org/x/term"
   "golang.org/x/crypto/argon2"
   "golang.org/x/crypto/chacha20poly1305"
-  "github.com/akamensky/base58"
   "github.com/go-ldap/ldap/v3"
-  "github.com/google/uuid"
+  "github.com/cmason3/jinjafx_vault/internal/base58"
 )
 
 const Version = "0.4.0"
 
 var args struct {
   listen, tlsCrt, tlsKey string
-  tls, webui, xff, verbose, insecure bool
+  tls, hsts, webui, xff, verbose, insecure bool
   idle time.Duration
   rlimit []int
   port int
@@ -151,7 +147,7 @@ func ternary[T any](c bool, t, f T) T {
 
 func logRequest(h http.Handler) http.HandlerFunc {
   return func(w http.ResponseWriter, r *http.Request) {
-    _w := &httpWriter { w, "", "", http.StatusOK }
+    _w := &httpWriter{ w, "", "", http.StatusOK }
 
     if args.xff && r.Header.Get("X-Forwarded-For") != "" {
       _w.remoteHost = r.Header.Get("X-Forwarded-For")
@@ -296,6 +292,15 @@ func writeVaultFile(init bool) error {
   nonce := make([]byte, chacha20poly1305.NonceSizeX)
 
   if b, err := json.Marshal(vault); err == nil {
+    fmt.Fprintf(os.Stdout, "Old\n---\n%s\n", b)
+
+  } else {
+    return err
+  }
+
+  if b, err := json.Marshal(vault); err == nil {
+    fmt.Fprintf(os.Stdout, "New\n---\n%s\n", b)
+
     if _, err := rand.Read(nonce); err == nil {
       ciphertext := vaultCipher.Seal(nil, nonce, b, nil)
       ciphertext = slices.Concat([]byte{ 1 }, nonce, ciphertext)
@@ -485,6 +490,10 @@ func wwwHandler(www fs.FS) http.HandlerFunc {
             w.Header().Set("Content-Type", "image/png")
         }
 
+        if args.hsts {
+          w.Header().Set("Strict-Transport-Security", "max-age=63072000")
+        }
+
         if debug {
           w.Header().Set("Cache-Control", "no-store")
 
@@ -536,7 +545,7 @@ func apiLoginHandler(w http.ResponseWriter, r *http.Request) {
     Password string `json:"password"`
   }
 
-  if err := json.NewDecoder(r.Body).Decode(&request); err == nil {
+  if err := json.UnmarshalRead(r.Body, &request); err == nil {
     if len(request.User) > 0 {
       var i int
 
@@ -599,9 +608,9 @@ func apiLoginHandler(w http.ResponseWriter, r *http.Request) {
             authMutex.Lock()
             defer authMutex.Unlock()
 
-            t := uuid.NewString()
+            t := uuid.New().String()
 
-            authTokens[t] = &authToken {
+            authTokens[t] = &authToken{
               user: u,
               expires: time.Now().UTC().Add(args.idle),
             }
@@ -614,10 +623,7 @@ func apiLoginHandler(w http.ResponseWriter, r *http.Request) {
 
             w.Header().Set("Content-Type", "application/json")
             w.WriteHeader(http.StatusOK)
-
-            e := json.NewEncoder(w)
-            e.SetIndent("", "  ")
-            e.Encode(response)
+            json.MarshalWrite(w, response, jsontext.WithIndent("  "))
 
             go func() {
               authMutex.Lock()
@@ -644,9 +650,6 @@ func apiLoginHandler(w http.ResponseWriter, r *http.Request) {
     } else {
       http.Error(w, http.StatusText(http.StatusBadRequest), http.StatusBadRequest)
     }
-  } else if jsonErr, ok := err.(*json.SyntaxError); ok {
-    http.Error(w, fmt.Sprintf("%s at offset %d", err.Error(), jsonErr.Offset), http.StatusBadRequest)
-
   } else {
     http.Error(w, err.Error(), http.StatusBadRequest)
   }
@@ -679,10 +682,7 @@ func apiGetHandler(w http.ResponseWriter, r *http.Request) {
           w.Header().Set("Cache-Control", "no-store")
           w.Header().Set("Content-Type", "application/json")
           w.WriteHeader(http.StatusOK)
-
-          e := json.NewEncoder(w)
-          e.SetIndent("", "  ")
-          e.Encode(vault.Audit)
+          json.MarshalWrite(w, vault.Audit, jsontext.WithIndent("  "))
 
         } else {
           http.Error(w, "Insufficient Privileges", http.StatusForbidden)
@@ -702,9 +702,7 @@ func apiGetHandler(w http.ResponseWriter, r *http.Request) {
             }
           }
 
-          e := json.NewEncoder(w)
-          e.SetIndent("", "  ")
-          e.Encode(rs)
+          json.MarshalWrite(w, rs, jsontext.WithIndent("  "))
 
         } else {
           http.Error(w, "Insufficient Privileges", http.StatusForbidden)
@@ -714,9 +712,6 @@ func apiGetHandler(w http.ResponseWriter, r *http.Request) {
 
         w.Header().Set("Content-Type", "application/json")
         w.WriteHeader(http.StatusOK)
-
-        e := json.NewEncoder(w)
-        e.SetIndent("", "  ")
 
         if slices.Contains(vault.Users[ruser].Roles, "admin") {
           for k := range vault.Namespaces {
@@ -730,7 +725,8 @@ func apiGetHandler(w http.ResponseWriter, r *http.Request) {
         } else {
           ns = vault.Users[ruser].Namespaces
         }
-        e.Encode(ns)
+
+        json.MarshalWrite(w, ns, jsontext.WithIndent("  "))
 
       } else if r.URL.Path == "/whoami" { // Who Am I?
         response := struct {
@@ -743,10 +739,7 @@ func apiGetHandler(w http.ResponseWriter, r *http.Request) {
 
         w.Header().Set("Content-Type", "application/json")
         w.WriteHeader(http.StatusOK)
-
-        e := json.NewEncoder(w)
-        e.SetIndent("", "  ")
-        e.Encode(response)
+        json.MarshalWrite(w, response, jsontext.WithIndent("  "))
 
       } else if m := regexp.MustCompile(`^/data/(` + rNamespace + `)/(` + rVariable + `)$`).FindStringSubmatch(r.URL.Path); m != nil { // Get Namespace Variable
         ns := strings.ToLower(m[1])
@@ -757,10 +750,7 @@ func apiGetHandler(w http.ResponseWriter, r *http.Request) {
             w.Header().Set("Cache-Control", "no-store")
             w.Header().Set("Content-Type", "application/json")
             w.WriteHeader(http.StatusOK)
-
-            e := json.NewEncoder(w)
-            e.SetIndent("", "  ")
-            e.Encode(v)
+            json.MarshalWrite(w, v, jsontext.WithIndent("  "))
 
           } else {
             http.Error(w, "Variable Not Found", http.StatusNotFound)
@@ -775,10 +765,7 @@ func apiGetHandler(w http.ResponseWriter, r *http.Request) {
           w.Header().Set("Cache-Control", "no-store")
           w.Header().Set("Content-Type", "application/json")
           w.WriteHeader(http.StatusOK)
-
-          e := json.NewEncoder(w)
-          e.SetIndent("", "  ")
-          e.Encode(vault.Namespaces[ns])
+          json.MarshalWrite(w, vault.Namespaces[ns], jsontext.WithIndent("  "))
 
         } else {
           http.Error(w, http.StatusText(http.StatusForbidden), http.StatusForbidden)
@@ -806,14 +793,14 @@ func apiPostHandler(w http.ResponseWriter, r *http.Request) {
           Password string `json:"password"`
         }
 
-        if err := json.NewDecoder(r.Body).Decode(&request); err == nil {
+        if err := json.UnmarshalRead(r.Body, &request); err == nil {
           if verifyPassword(request.OldPassword, vault.Users[ruser].Password) {
             if ok, err := isPasswordValid(request.Password, request.OldPassword); ok {
               if h, err := getPasswordHash(request.Password); err == nil {
                 vault.Users[ruser].Password = h
                 vault.Users[ruser].LastChanged = time.Now().UTC()
 
-                vault.Audit[time.Now().UTC()] = &audit {
+                vault.Audit[time.Now().UTC()] = &audit{
                   User: ruser,
                   Address: w.(*httpWriter).remoteHost,
                   Message: fmt.Sprintf("User Changed Password"),
@@ -834,9 +821,6 @@ func apiPostHandler(w http.ResponseWriter, r *http.Request) {
           } else {
             http.Error(w, "Password Verification Failed", http.StatusBadRequest)
           }
-        } else if jsonErr, ok := err.(*json.SyntaxError); ok {
-          http.Error(w, fmt.Sprintf("%s at offset %d", err.Error(), jsonErr.Offset), http.StatusBadRequest)
-
         } else {
           http.Error(w, err.Error(), http.StatusBadRequest)
         }
@@ -851,7 +835,7 @@ func apiPostHandler(w http.ResponseWriter, r *http.Request) {
           if _, ok := vault.Namespaces[ns]; !ok {
             vault.Namespaces[ns] = make(map[string]*data)
 
-            vault.Audit[time.Now().UTC()] = &audit {
+            vault.Audit[time.Now().UTC()] = &audit{
               User: ruser,
               Address: w.(*httpWriter).remoteHost,
               Message: fmt.Sprintf("Created Namespace '%s'", ns),
@@ -878,14 +862,14 @@ func apiPostHandler(w http.ResponseWriter, r *http.Request) {
             Password string `json:"password"`
           }
 
-          if err := json.NewDecoder(r.Body).Decode(&request); err == nil {
+          if err := json.UnmarshalRead(r.Body, &request); err == nil {
             var cflag int
             _, ok := vault.Users[u]
 
             if !ok && (len(request.Password) > 0) && (len(request.Description) > 0) {
               if ok, err := isPasswordValid(request.Password, ""); ok {
                 if h, err := getPasswordHash(request.Password); err == nil {
-                  vault.Users[u] = &user {
+                  vault.Users[u] = &user{
                     Roles: []string{"user"},
                     Description: request.Description,
                     Password: h,
@@ -929,7 +913,7 @@ func apiPostHandler(w http.ResponseWriter, r *http.Request) {
             }
 
             if cflag > 0 {
-              vault.Audit[time.Now().UTC()] = &audit {
+              vault.Audit[time.Now().UTC()] = &audit{
                 User: ruser,
                 Address: w.(*httpWriter).remoteHost,
                 Message: fmt.Sprintf("%s UserPass User '%s'", ternary(cflag == 1, "Created", "Updated"), u),
@@ -944,9 +928,6 @@ func apiPostHandler(w http.ResponseWriter, r *http.Request) {
             } else {
               http.Error(w, "User Not Modified", http.StatusNotModified)
             }
-          } else if jsonErr, ok := err.(*json.SyntaxError); ok {
-            http.Error(w, fmt.Sprintf("%s at offset %d", err.Error(), jsonErr.Offset), http.StatusBadRequest)
-
           } else {
             http.Error(w, err.Error(), http.StatusBadRequest)
           }
@@ -963,12 +944,12 @@ func apiPostHandler(w http.ResponseWriter, r *http.Request) {
             LdapDomain string `json:"ldap_domain"`
           }
 
-          if err := json.NewDecoder(r.Body).Decode(&request); err == nil {
+          if err := json.UnmarshalRead(r.Body, &request); err == nil {
             var cflag int
             _, ok := vault.Users[u]
 
             if !ok && (len(request.LdapServer) > 0) && (len(request.LdapDomain) > 0) && (len(request.Description) > 0) {
-              vault.Users[u] = &user {
+              vault.Users[u] = &user{
                 Roles: []string{"user"},
                 Description: request.Description,
                 LdapServer: request.LdapServer,
@@ -1003,7 +984,7 @@ func apiPostHandler(w http.ResponseWriter, r *http.Request) {
             }
 
             if cflag > 0 {
-              vault.Audit[time.Now().UTC()] = &audit {
+              vault.Audit[time.Now().UTC()] = &audit{
                 User: ruser,
                 Address: w.(*httpWriter).remoteHost,
                 Message: fmt.Sprintf("%s LDAP User '%s'", ternary(cflag == 1, "Created", "Updated"), u),
@@ -1018,9 +999,6 @@ func apiPostHandler(w http.ResponseWriter, r *http.Request) {
             } else {
               http.Error(w, "User Not Modified", http.StatusNotModified)
             }
-          } else if jsonErr, ok := err.(*json.SyntaxError); ok {
-            http.Error(w, fmt.Sprintf("%s at offset %d", err.Error(), jsonErr.Offset), http.StatusBadRequest)
-
           } else {
             http.Error(w, err.Error(), http.StatusBadRequest)
           }
@@ -1038,7 +1016,7 @@ func apiPostHandler(w http.ResponseWriter, r *http.Request) {
               if vault.Users[u].Expiry != d {
                 vault.Users[u].Expiry = d
 
-                vault.Audit[time.Now().UTC()] = &audit {
+                vault.Audit[time.Now().UTC()] = &audit{
                   User: ruser,
                   Address: w.(*httpWriter).remoteHost,
                   Message: fmt.Sprintf("Set Expiration for User '%s' to '%s'", u, d),
@@ -1072,7 +1050,7 @@ func apiPostHandler(w http.ResponseWriter, r *http.Request) {
                 if !vault.Users[u].LastChanged.IsZero() {
                   vault.Users[u].LastChanged = time.Time{}
 
-                  vault.Audit[time.Now().UTC()] = &audit {
+                  vault.Audit[time.Now().UTC()] = &audit{
                     User: ruser,
                     Address: w.(*httpWriter).remoteHost,
                     Message: fmt.Sprintf("Forced Password Change for User '%s'", u),
@@ -1108,7 +1086,7 @@ func apiPostHandler(w http.ResponseWriter, r *http.Request) {
               if !vault.Users[u].Disabled {
                 vault.Users[u].Disabled = true
 
-                vault.Audit[time.Now().UTC()] = &audit {
+                vault.Audit[time.Now().UTC()] = &audit{
                   User: ruser,
                   Address: w.(*httpWriter).remoteHost,
                   Message: fmt.Sprintf("Disabled User '%s'", u),
@@ -1142,7 +1120,7 @@ func apiPostHandler(w http.ResponseWriter, r *http.Request) {
               if !slices.Contains(vault.Users[u].Roles, role) {
                 vault.Users[u].Roles = append(vault.Users[u].Roles, role)
 
-                vault.Audit[time.Now().UTC()] = &audit {
+                vault.Audit[time.Now().UTC()] = &audit{
                   User: ruser,
                   Address: w.(*httpWriter).remoteHost,
                   Message: fmt.Sprintf("Assigned Role '%s' to User '%s'", role, u),
@@ -1177,7 +1155,7 @@ func apiPostHandler(w http.ResponseWriter, r *http.Request) {
                 if p, ok := vault.Users[u].Namespaces[ns]; !ok || (p != m[3]) {
                   vault.Users[u].Namespaces[ns] = m[3]
 
-                  vault.Audit[time.Now().UTC()] = &audit {
+                  vault.Audit[time.Now().UTC()] = &audit{
                     User: ruser,
                     Address: w.(*httpWriter).remoteHost,
                     Message: fmt.Sprintf("Assigned User '%s' to Namespace '%s' as '%s'", u, ns, m[3]),
@@ -1211,7 +1189,7 @@ func apiPostHandler(w http.ResponseWriter, r *http.Request) {
         if v, ok := vault.Users[ruser].Namespaces[ns]; ok && v == "rw" {
           var request data
 
-          if err := json.NewDecoder(r.Body).Decode(&request); err == nil {
+          if err := json.UnmarshalRead(r.Body, &request); err == nil {
             vault.Namespaces[ns][k] = &request
 
             if err := writeVaultFile(false); err == nil {
@@ -1220,9 +1198,6 @@ func apiPostHandler(w http.ResponseWriter, r *http.Request) {
             } else {
               http.Error(w, err.Error(), http.StatusInternalServerError)
             }
-          } else if jsonErr, ok := err.(*json.SyntaxError); ok {
-            http.Error(w, fmt.Sprintf("%s at offset %d", err.Error(), jsonErr.Offset), http.StatusBadRequest)
-
           } else {
             http.Error(w, err.Error(), http.StatusBadRequest)
           }
@@ -1235,7 +1210,7 @@ func apiPostHandler(w http.ResponseWriter, r *http.Request) {
         if v, ok := vault.Users[ruser].Namespaces[ns]; ok && v == "rw" {
           var request map[string]*data
 
-          if err := json.NewDecoder(r.Body).Decode(&request); err == nil {
+          if err := json.UnmarshalRead(r.Body, &request); err == nil {
             for k := range request {
               if !regexp.MustCompile(`^` + rVariable + `$`).MatchString(k) {
                 http.Error(w, http.StatusText(http.StatusBadRequest), http.StatusBadRequest)
@@ -1243,7 +1218,7 @@ func apiPostHandler(w http.ResponseWriter, r *http.Request) {
               }
             }
             for k := range request {
-              vault.Namespaces[ns][strings.ToLower(k)] = &data {
+              vault.Namespaces[ns][strings.ToLower(k)] = &data{
                 Data: request[k].Data,
               }
             }
@@ -1254,9 +1229,6 @@ func apiPostHandler(w http.ResponseWriter, r *http.Request) {
             } else {
               http.Error(w, err.Error(), http.StatusInternalServerError)
             }
-          } else if jsonErr, ok := err.(*json.SyntaxError); ok {
-            http.Error(w, fmt.Sprintf("%s at offset %d", err.Error(), jsonErr.Offset), http.StatusBadRequest)
-
           } else {
             http.Error(w, err.Error(), http.StatusBadRequest)
           }
@@ -1292,7 +1264,7 @@ func apiDeleteHandler(w http.ResponseWriter, r *http.Request) {
                 delete(v.Namespaces, ns)
               }
 
-              vault.Audit[time.Now().UTC()] = &audit {
+              vault.Audit[time.Now().UTC()] = &audit{
                 User: ruser,
                 Address: w.(*httpWriter).remoteHost,
                 Message: fmt.Sprintf("Deleted Namespace '%s'", ns),
@@ -1321,7 +1293,7 @@ func apiDeleteHandler(w http.ResponseWriter, r *http.Request) {
             if _, ok := vault.Users[u]; ok {
               delete(vault.Users, u)
 
-              vault.Audit[time.Now().UTC()] = &audit {
+              vault.Audit[time.Now().UTC()] = &audit{
                 User: ruser,
                 Address: w.(*httpWriter).remoteHost,
                 Message: fmt.Sprintf("Deleted User '%s'", u),
@@ -1351,7 +1323,7 @@ func apiDeleteHandler(w http.ResponseWriter, r *http.Request) {
               if len(vault.Users[u].Expiry) > 0 {
                 vault.Users[u].Expiry = ""
 
-                vault.Audit[time.Now().UTC()] = &audit {
+                vault.Audit[time.Now().UTC()] = &audit{
                   User: ruser,
                   Address: w.(*httpWriter).remoteHost,
                   Message: fmt.Sprintf("Cleared Expiration for User '%s'", u),
@@ -1384,7 +1356,7 @@ func apiDeleteHandler(w http.ResponseWriter, r *http.Request) {
               if vault.Users[u].Disabled {
                 vault.Users[u].Disabled = false
 
-                vault.Audit[time.Now().UTC()] = &audit {
+                vault.Audit[time.Now().UTC()] = &audit{
                   User: ruser,
                   Address: w.(*httpWriter).remoteHost,
                   Message: fmt.Sprintf("Enabled User '%s'", u),
@@ -1421,7 +1393,7 @@ func apiDeleteHandler(w http.ResponseWriter, r *http.Request) {
                     return s == role
                   })
 
-                  vault.Audit[time.Now().UTC()] = &audit {
+                  vault.Audit[time.Now().UTC()] = &audit{
                     User: ruser,
                     Address: w.(*httpWriter).remoteHost,
                     Message: fmt.Sprintf("Removed Role '%s' from User '%s'", role, u),
@@ -1458,7 +1430,7 @@ func apiDeleteHandler(w http.ResponseWriter, r *http.Request) {
               if _, ok := vault.Namespaces[ns]; ok {
                 delete(vault.Users[u].Namespaces, ns)
 
-                vault.Audit[time.Now().UTC()] = &audit {
+                vault.Audit[time.Now().UTC()] = &audit{
                   User: ruser,
                   Address: w.(*httpWriter).remoteHost,
                   Message: fmt.Sprintf("Removed User '%s' from Namespace '%s'", u, ns),
@@ -1538,10 +1510,11 @@ func main() {
     fmt.Fprintf(os.Stderr, "  -tls                          Enable Transport Layer Security\n")
     fmt.Fprintf(os.Stderr, "   -tls.crt <vault.crt>         TLS Certificate Chain\n")
     fmt.Fprintf(os.Stderr, "   -tls.key <vault.key>         TLS Private Key\n")
+    fmt.Fprintf(os.Stderr, "   -hsts                        Enable HSTS for Web Interface\n")
     fmt.Fprintf(os.Stderr, "  -webui                        Enable Web Interface\n")
     fmt.Fprintf(os.Stderr, "  -xff                          Use X-Forwarded-For in Logs\n")
     fmt.Fprintf(os.Stderr, "  -v                            Enable Verbose Logging\n")
-    fmt.Fprintf(os.Stderr, "  -k                            Allow Insecure LDAPS\n\n")
+    fmt.Fprintf(os.Stderr, "  -k                            Ignore Certificate Validation for LDAPS\n\n")
     fmt.Fprintf(os.Stderr, "Environment Variables:\n")
     fmt.Fprintf(os.Stderr, "  JFX_VAULT_KEY                 JinjaFx Vault Key\n\n")
   }
@@ -1599,6 +1572,7 @@ func main() {
   flag.BoolVar(&args.tls, "tls", false, "")
   flag.StringVar(&args.tlsCrt, "tls.crt", "", "")
   flag.StringVar(&args.tlsKey, "tls.key", "", "")
+  flag.BoolVar(&args.hsts, "hsts", false, "")
   flag.BoolVar(&args.webui, "webui", false, "")
   flag.BoolVar(&args.xff, "xff", false, "")
   flag.BoolVar(&args.insecure, "k", false, "")
@@ -1606,7 +1580,7 @@ func main() {
   flag.Parse()
 
   if (len(flag.Args()) > 0) || (action == 0) || (action & (action - 1) != 0) ||
-   (args.tls && ((len(args.tlsCrt) == 0) || (len(args.tlsKey) == 0))) {
+   (args.tls && ((len(args.tlsCrt) == 0) || (len(args.tlsKey) == 0))) || (args.hsts && (!args.tls || !args.webui)) {
     flag.Usage()
     os.Exit(1);
   }
@@ -1618,7 +1592,7 @@ func main() {
 
     if p, err := newRootPassword(); err == nil {
       if h, err := getPasswordHash(p); err == nil {
-        vault.Users["root"] = &user {
+        vault.Users["root"] = &user{
           Roles: []string{"admin"},
           Description: "Default Admin User",
           Password: h,
@@ -1633,7 +1607,7 @@ func main() {
       os.Exit(1)
     }
 
-    vault.Audit[time.Now().UTC()] = &audit {
+    vault.Audit[time.Now().UTC()] = &audit{
       User: "system",
       Address: "local",
       Message: "Vault Initialised",
@@ -1679,7 +1653,7 @@ func main() {
       os.Exit(1)
     }
 
-    vault.Audit[time.Now().UTC()] = &audit {
+    vault.Audit[time.Now().UTC()] = &audit{
       User: "system",
       Address: "local",
       Message: "Vault Credentials Reset",
@@ -1738,10 +1712,10 @@ func main() {
 
     args.port = ternary(args.port == 0, ternary(args.tls, 8443, 8080), args.port)
 
-    s := &http.Server {
+    s := &http.Server{
       Addr: fmt.Sprintf("%s:%d", args.listen, args.port),
       Handler: logRequest(mux),
-      ErrorLog: log.New(&customLogger { args.verbose || debug }, "", 0),
+      ErrorLog: log.New(&customLogger{ args.verbose || debug }, "", 0),
       ReadTimeout: time.Second * 15,
       WriteTimeout: time.Second * 30,
       IdleTimeout: time.Second * 120,
@@ -1754,15 +1728,15 @@ func main() {
     slog("Starting JinjaFx Vault (PID is %d) on %s://%v...\n", os.Getpid(), proto, s.Addr)
 
     if args.tls {
-      s.TLSConfig = &tls.Config {
+      s.TLSConfig = &tls.Config{
         MinVersion: tls.VersionTLS12,
         MaxVersion: tls.VersionTLS13,
-        CurvePreferences: []tls.CurveID {
+        CurvePreferences: []tls.CurveID{
           tls.SecP384r1MLKEM1024,
           tls.X25519MLKEM768,
           tls.CurveP384,
         },
-        CipherSuites: []uint16 {
+        CipherSuites: []uint16{
           tls.TLS_AES_128_GCM_SHA256,
           tls.TLS_AES_256_GCM_SHA384,
           tls.TLS_CHACHA20_POLY1305_SHA256,
