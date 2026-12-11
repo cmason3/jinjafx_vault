@@ -8,6 +8,7 @@
 - Added command line argument `-v` to enable verbose logging
 - Added command line argument `-hsts` to enable HSTS with TLS
 - We now hide "TLS handshake error" messages unless verbose logging is enabled
+- We no longer allow invalid keys in JSON request payloads
 - Added Hybrid PQC TLS Curve SecP384r1MLKEM1024 to TLS Curve options
 - Removed old DHE based ciphers from TLS 1.2
 - Upgraded golang.org/x/crypto v0.60.0 => v0.61.0

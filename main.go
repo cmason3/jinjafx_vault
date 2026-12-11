@@ -270,7 +270,7 @@ func readVaultFile(env bool) error {
       }
 
       if plaintext, err := vaultCipher.Open(nil, b[1:chacha20poly1305.NonceSizeX + 1], b[chacha20poly1305.NonceSizeX + 1:], nil); err == nil {
-        if err := json.Unmarshal(plaintext, &vault); err != nil {
+        if err := json.Unmarshal(plaintext, &vault, json.RejectUnknownMembers(true)); err != nil {
           return err
         }
       } else {
@@ -292,15 +292,6 @@ func writeVaultFile(init bool) error {
   nonce := make([]byte, chacha20poly1305.NonceSizeX)
 
   if b, err := json.Marshal(vault); err == nil {
-    fmt.Fprintf(os.Stdout, "Old\n---\n%s\n", b)
-
-  } else {
-    return err
-  }
-
-  if b, err := json.Marshal(vault); err == nil {
-    fmt.Fprintf(os.Stdout, "New\n---\n%s\n", b)
-
     if _, err := rand.Read(nonce); err == nil {
       ciphertext := vaultCipher.Seal(nil, nonce, b, nil)
       ciphertext = slices.Concat([]byte{ 1 }, nonce, ciphertext)
@@ -545,7 +536,7 @@ func apiLoginHandler(w http.ResponseWriter, r *http.Request) {
     Password string `json:"password"`
   }
 
-  if err := json.UnmarshalRead(r.Body, &request); err == nil {
+  if err := json.UnmarshalRead(r.Body, &request, json.RejectUnknownMembers(true)); err == nil {
     if len(request.User) > 0 {
       var i int
 
@@ -623,7 +614,7 @@ func apiLoginHandler(w http.ResponseWriter, r *http.Request) {
 
             w.Header().Set("Content-Type", "application/json")
             w.WriteHeader(http.StatusOK)
-            json.MarshalWrite(w, response, jsontext.WithIndent("  "))
+            json.MarshalWrite(w, response, jsontext.WithIndent("  "), json.Deterministic(true))
 
             go func() {
               authMutex.Lock()
@@ -682,7 +673,7 @@ func apiGetHandler(w http.ResponseWriter, r *http.Request) {
           w.Header().Set("Cache-Control", "no-store")
           w.Header().Set("Content-Type", "application/json")
           w.WriteHeader(http.StatusOK)
-          json.MarshalWrite(w, vault.Audit, jsontext.WithIndent("  "))
+          json.MarshalWrite(w, vault.Audit, jsontext.WithIndent("  "), json.Deterministic(true))
 
         } else {
           http.Error(w, "Insufficient Privileges", http.StatusForbidden)
@@ -694,7 +685,7 @@ func apiGetHandler(w http.ResponseWriter, r *http.Request) {
 
           rs := make(map[string]*user)
           r, _ := json.Marshal(vault.Users)
-          json.Unmarshal(r, &rs)
+          json.Unmarshal(r, &rs, json.RejectUnknownMembers(true))
 
           for u := range vault.Users {
             if isUserExpired(u) {
@@ -702,7 +693,7 @@ func apiGetHandler(w http.ResponseWriter, r *http.Request) {
             }
           }
 
-          json.MarshalWrite(w, rs, jsontext.WithIndent("  "))
+          json.MarshalWrite(w, rs, jsontext.WithIndent("  "), json.Deterministic(true))
 
         } else {
           http.Error(w, "Insufficient Privileges", http.StatusForbidden)
@@ -726,7 +717,7 @@ func apiGetHandler(w http.ResponseWriter, r *http.Request) {
           ns = vault.Users[ruser].Namespaces
         }
 
-        json.MarshalWrite(w, ns, jsontext.WithIndent("  "))
+        json.MarshalWrite(w, ns, jsontext.WithIndent("  "), json.Deterministic(true))
 
       } else if r.URL.Path == "/whoami" { // Who Am I?
         response := struct {
@@ -739,7 +730,7 @@ func apiGetHandler(w http.ResponseWriter, r *http.Request) {
 
         w.Header().Set("Content-Type", "application/json")
         w.WriteHeader(http.StatusOK)
-        json.MarshalWrite(w, response, jsontext.WithIndent("  "))
+        json.MarshalWrite(w, response, jsontext.WithIndent("  "), json.Deterministic(true))
 
       } else if m := regexp.MustCompile(`^/data/(` + rNamespace + `)/(` + rVariable + `)$`).FindStringSubmatch(r.URL.Path); m != nil { // Get Namespace Variable
         ns := strings.ToLower(m[1])
@@ -750,7 +741,7 @@ func apiGetHandler(w http.ResponseWriter, r *http.Request) {
             w.Header().Set("Cache-Control", "no-store")
             w.Header().Set("Content-Type", "application/json")
             w.WriteHeader(http.StatusOK)
-            json.MarshalWrite(w, v, jsontext.WithIndent("  "))
+            json.MarshalWrite(w, v, jsontext.WithIndent("  "), json.Deterministic(true))
 
           } else {
             http.Error(w, "Variable Not Found", http.StatusNotFound)
@@ -765,7 +756,7 @@ func apiGetHandler(w http.ResponseWriter, r *http.Request) {
           w.Header().Set("Cache-Control", "no-store")
           w.Header().Set("Content-Type", "application/json")
           w.WriteHeader(http.StatusOK)
-          json.MarshalWrite(w, vault.Namespaces[ns], jsontext.WithIndent("  "))
+          json.MarshalWrite(w, vault.Namespaces[ns], jsontext.WithIndent("  "), json.Deterministic(true))
 
         } else {
           http.Error(w, http.StatusText(http.StatusForbidden), http.StatusForbidden)
@@ -793,7 +784,7 @@ func apiPostHandler(w http.ResponseWriter, r *http.Request) {
           Password string `json:"password"`
         }
 
-        if err := json.UnmarshalRead(r.Body, &request); err == nil {
+        if err := json.UnmarshalRead(r.Body, &request, json.RejectUnknownMembers(true)); err == nil {
           if verifyPassword(request.OldPassword, vault.Users[ruser].Password) {
             if ok, err := isPasswordValid(request.Password, request.OldPassword); ok {
               if h, err := getPasswordHash(request.Password); err == nil {
@@ -862,7 +853,7 @@ func apiPostHandler(w http.ResponseWriter, r *http.Request) {
             Password string `json:"password"`
           }
 
-          if err := json.UnmarshalRead(r.Body, &request); err == nil {
+          if err := json.UnmarshalRead(r.Body, &request, json.RejectUnknownMembers(true)); err == nil {
             var cflag int
             _, ok := vault.Users[u]
 
@@ -944,7 +935,7 @@ func apiPostHandler(w http.ResponseWriter, r *http.Request) {
             LdapDomain string `json:"ldap_domain"`
           }
 
-          if err := json.UnmarshalRead(r.Body, &request); err == nil {
+          if err := json.UnmarshalRead(r.Body, &request, json.RejectUnknownMembers(true)); err == nil {
             var cflag int
             _, ok := vault.Users[u]
 
@@ -1189,7 +1180,7 @@ func apiPostHandler(w http.ResponseWriter, r *http.Request) {
         if v, ok := vault.Users[ruser].Namespaces[ns]; ok && v == "rw" {
           var request data
 
-          if err := json.UnmarshalRead(r.Body, &request); err == nil {
+          if err := json.UnmarshalRead(r.Body, &request, json.RejectUnknownMembers(true)); err == nil {
             vault.Namespaces[ns][k] = &request
 
             if err := writeVaultFile(false); err == nil {
@@ -1210,7 +1201,7 @@ func apiPostHandler(w http.ResponseWriter, r *http.Request) {
         if v, ok := vault.Users[ruser].Namespaces[ns]; ok && v == "rw" {
           var request map[string]*data
 
-          if err := json.UnmarshalRead(r.Body, &request); err == nil {
+          if err := json.UnmarshalRead(r.Body, &request, json.RejectUnknownMembers(true)); err == nil {
             for k := range request {
               if !regexp.MustCompile(`^` + rVariable + `$`).MatchString(k) {
                 http.Error(w, http.StatusText(http.StatusBadRequest), http.StatusBadRequest)
