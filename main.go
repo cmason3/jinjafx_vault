@@ -52,7 +52,7 @@ import (
   "github.com/cmason3/jinjafx_vault/internal/base58"
 )
 
-const Version = "0.4.0-RC2"
+const Version = "0.4.0-RC3"
 
 var args struct {
   listen, tlsCrt, tlsKey string
