@@ -86,6 +86,7 @@ var vault struct {
   Users map[string]*user `json:"users"`
   Namespaces map[string]map[string]*data `json:"namespaces"`
   Audit map[time.Time]*audit `json:"audit"`
+  Version int `json:"version"`
 }
 
 type authToken struct {
@@ -290,6 +291,7 @@ func readVaultFile(env bool) error {
 
 func writeVaultFile(init bool) error {
   nonce := make([]byte, chacha20poly1305.NonceSizeX)
+  vault.Version, _ = strconv.Atoi(strings.ReplaceAll(strings.Split(Version, "-")[0], ".", ""))
 
   if b, err := json.Marshal(vault); err == nil {
     if _, err := rand.Read(nonce); err == nil {

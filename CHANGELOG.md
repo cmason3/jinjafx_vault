@@ -7,6 +7,7 @@
 - Migrated from `github.com/google/uuid` to stdlib `uuid`
 - Added command line argument `-v` to enable verbose logging
 - Added command line argument `-hsts` to enable HSTS with TLS
+- Added a `version` field to the Vault to ensure backwards compatibility
 - We now hide "TLS handshake error" messages unless verbose logging is enabled
 - We no longer allow invalid keys in JSON request payloads
 - Added Hybrid PQC TLS Curve SecP384r1MLKEM1024 to TLS Curve options
