@@ -73,8 +73,11 @@ type user struct {
   Flags []string `json:"flags,omitempty"`
   Disabled bool `json:"disabled"`
 }
-type ldapProfile struct {
+type profile struct {
   Type string `json:"type"`
+}
+type ldapProfile struct {
+  profile
   LdapServer string `json:"ldap_server"`
   LdapDomain string `json:"ldap_domain"`
 }
@@ -585,29 +588,41 @@ func apiLoginHandler(w http.ResponseWriter, r *http.Request) {
                 http.Error(w, "User Authentication Failed", http.StatusUnauthorized)
                 return
               }
-            } else if profile, ok := vault.Profiles[vault.Users[u].Profile].(*ldapProfile); ok {
-              if profile.Type == "ldap" {
-                ldap.DefaultTimeout = time.Second * 5
-                if l, err := ldap.DialURL(fmt.Sprintf("ldaps://%s", profile.LdapServer), ldap.DialWithTLSConfig(&tls.Config{InsecureSkipVerify: args.insecure})); err == nil {
-                  defer l.Close()
+            } else {
+              // FIXME - This doesn't work!!
+              if bp, ok := vault.Profiles[vault.Users[u].Profile].(*profile); ok {
+                if bp.Type == "ldap" {
+                  if profile, ok := vault.Profiles[vault.Users[u].Profile].(*ldapProfile); ok {
 
-                  if err := l.Bind(fmt.Sprintf("%s\\%s", profile.LdapDomain, u), request.Password); err != nil {
-                    userRateLimits[key] = append(userRateLimits[key], now)
-                    http.Error(w, err.Error(), http.StatusUnauthorized)
+                    ldap.DefaultTimeout = time.Second * 5
+                    if l, err := ldap.DialURL(fmt.Sprintf("ldaps://%s", profile.LdapServer), ldap.DialWithTLSConfig(&tls.Config{InsecureSkipVerify: args.insecure})); err == nil {
+                      defer l.Close()
+
+                      if err := l.Bind(fmt.Sprintf("%s\\%s", profile.LdapDomain, u), request.Password); err != nil {
+                        userRateLimits[key] = append(userRateLimits[key], now)
+                        http.Error(w, err.Error(), http.StatusUnauthorized)
+                        return
+                      }
+                    } else {
+                      userRateLimits[key] = append(userRateLimits[key], now)
+                      http.Error(w, err.Error(), http.StatusUnauthorized)
+                      return
+                    }
+                  } else {
+                    fmt.Fprintf(os.Stdout, "3\n")
+                    http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
                     return
                   }
                 } else {
-                  userRateLimits[key] = append(userRateLimits[key], now)
-                  http.Error(w, err.Error(), http.StatusUnauthorized)
+                  fmt.Fprintf(os.Stdout, "2\n")
+                  http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
                   return
                 }
               } else {
+                fmt.Fprintf(os.Stdout, "1\n")
                 http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
                 return
               }
-            } else {
-              http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
-              return
             }
 
             delete(userRateLimits, key)
@@ -1030,7 +1045,7 @@ func apiPostHandler(w http.ResponseWriter, r *http.Request) {
               vault.Audit[time.Now().UTC()] = &audit{
                 User: ruser,
                 Address: w.(*httpWriter).remoteHost,
-                Message: fmt.Sprintf("%s User '%s' (Profile: %s)", ternary(cflag == 1, "Created", "Updated"), u, p),
+                Message: fmt.Sprintf("%s User '%s' with Profile: '%s'", ternary(cflag == 1, "Created", "Updated"), u, p),
               }
 
               if err := writeVaultFile(false); err == nil {
@@ -1039,6 +1054,8 @@ func apiPostHandler(w http.ResponseWriter, r *http.Request) {
               } else {
                 http.Error(w, err.Error(), http.StatusInternalServerError)
               }
+            } else {
+              http.Error(w, "User Not Modified", http.StatusNotModified)
             }
           } else {
             http.Error(w, "Profile Not Found", http.StatusNotFound)
@@ -1673,7 +1690,7 @@ func main() {
         vault.Users["root"] = &user{
           Roles: []string{"admin"},
           Description: "Default Admin User",
-          Profile = "userpass",
+          Profile: "userpass",
           Password: h,
           LastChanged: time.Now().UTC(),
         }
