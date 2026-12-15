@@ -68,16 +68,14 @@ type user struct {
   Namespaces map[string]string `json:"namespaces,omitzero"`
   Password string `json:"password,omitempty"`
   LastChanged time.Time `json:"last_changed,omitzero"`
+  LdapServer string `json:"ldap_server,omitempty"` // Deprecated
+  LdapDomain string `json:"ldap_domain,omitempty"` // Deprecated
   Expiry string `json:"expiry,omitempty"`
   Profile string `json:"profile"`
   Flags []string `json:"flags,omitempty"`
   Disabled bool `json:"disabled"`
 }
-type profile struct {
-  Type string `json:"type"`
-}
 type ldapProfile struct {
-  profile
   LdapServer string `json:"ldap_server"`
   LdapDomain string `json:"ldap_domain"`
 }
@@ -588,39 +586,19 @@ func apiLoginHandler(w http.ResponseWriter, r *http.Request) {
                 http.Error(w, "User Authentication Failed", http.StatusUnauthorized)
                 return
               }
-            } else {
-              // FIXME - This doesn't work!!
-              if bp, ok := vault.Profiles[vault.Users[u].Profile].(*profile); ok {
-                if bp.Type == "ldap" {
-                  if profile, ok := vault.Profiles[vault.Users[u].Profile].(*ldapProfile); ok {
+            } else if profile, ok := vault.Profiles[vault.Users[u].Profile].(*ldapProfile); ok {
+              ldap.DefaultTimeout = time.Second * 5
+              if l, err := ldap.DialURL(fmt.Sprintf("ldaps://%s", profile.LdapServer), ldap.DialWithTLSConfig(&tls.Config{InsecureSkipVerify: args.insecure})); err == nil {
+                defer l.Close()
 
-                    ldap.DefaultTimeout = time.Second * 5
-                    if l, err := ldap.DialURL(fmt.Sprintf("ldaps://%s", profile.LdapServer), ldap.DialWithTLSConfig(&tls.Config{InsecureSkipVerify: args.insecure})); err == nil {
-                      defer l.Close()
-
-                      if err := l.Bind(fmt.Sprintf("%s\\%s", profile.LdapDomain, u), request.Password); err != nil {
-                        userRateLimits[key] = append(userRateLimits[key], now)
-                        http.Error(w, err.Error(), http.StatusUnauthorized)
-                        return
-                      }
-                    } else {
-                      userRateLimits[key] = append(userRateLimits[key], now)
-                      http.Error(w, err.Error(), http.StatusUnauthorized)
-                      return
-                    }
-                  } else {
-                    fmt.Fprintf(os.Stdout, "3\n")
-                    http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
-                    return
-                  }
-                } else {
-                  fmt.Fprintf(os.Stdout, "2\n")
-                  http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
+                if err := l.Bind(fmt.Sprintf("%s\\%s", profile.LdapDomain, u), request.Password); err != nil {
+                  userRateLimits[key] = append(userRateLimits[key], now)
+                  http.Error(w, err.Error(), http.StatusUnauthorized)
                   return
                 }
               } else {
-                fmt.Fprintf(os.Stdout, "1\n")
-                http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
+                userRateLimits[key] = append(userRateLimits[key], now)
+                http.Error(w, err.Error(), http.StatusUnauthorized)
                 return
               }
             }
@@ -880,22 +858,16 @@ func apiPostHandler(w http.ResponseWriter, r *http.Request) {
 
         if slices.Contains(vault.Users[ruser].Roles, "admin") {
           if p != "userpass" {
-            var request struct {
-              LdapServer string `json:"ldap_server"`
-              LdapDomain string `json:"ldap_domain"`
-            }
+            var request ldapProfile
 
             if err := json.UnmarshalRead(r.Body, &request, json.RejectUnknownMembers(true)); err == nil {
               var cflag int
               profile, ok := vault.Profiles[p].(*ldapProfile)
 
               if !ok && (len(request.LdapServer) > 0) && (len(request.LdapDomain) > 0) {
-                vault.Profiles[p] = &ldapProfile{
-                  Type: "ldap",
-                  LdapServer: request.LdapServer,
-                  LdapDomain: request.LdapDomain,
-                }
+                vault.Profiles[p] = &request
                 cflag = 1
+
               } else if ok {
                 if len(request.LdapServer) > 0 {
                   if profile.LdapServer != request.LdapServer {
@@ -918,7 +890,7 @@ func apiPostHandler(w http.ResponseWriter, r *http.Request) {
                 vault.Audit[time.Now().UTC()] = &audit{
                   User: ruser,
                   Address: w.(*httpWriter).remoteHost,
-                  Message: fmt.Sprintf("%s Profile '%s'", ternary(cflag == 1, "Created", "Updated"), p),
+                  Message: fmt.Sprintf("%s User Profile '%s'", ternary(cflag == 1, "Created", "Updated"), p),
                 }
 
                 if err := writeVaultFile(false); err == nil {
@@ -928,7 +900,7 @@ func apiPostHandler(w http.ResponseWriter, r *http.Request) {
                   http.Error(w, err.Error(), http.StatusInternalServerError)
                 }
               } else {
-                http.Error(w, "Profile Not Modified", http.StatusNotModified)
+                http.Error(w, "User Profile Not Modified", http.StatusNotModified)
               }
             } else {
               http.Error(w, err.Error(), http.StatusBadRequest)
@@ -944,11 +916,11 @@ func apiPostHandler(w http.ResponseWriter, r *http.Request) {
         p := strings.ToLower(m[2])
 
         if slices.Contains(vault.Users[ruser].Roles, "admin") {
-          if profile, ok := vault.Profiles[p].(*ldapProfile); ok || p == "userpass" {
+          if profile, ok := vault.Profiles[p]; ok || p == "userpass" {
             var cflag int
-            v, ok := vault.Users[u]
+            v, exists := vault.Users[u]
 
-            if ok && p != v.Profile {
+            if exists && p != v.Profile {
               http.Error(w, "User Profile Mismatch", http.StatusBadRequest)
               return
             }
@@ -960,7 +932,7 @@ func apiPostHandler(w http.ResponseWriter, r *http.Request) {
               }
 
               if err := json.UnmarshalRead(r.Body, &request, json.RejectUnknownMembers(true)); err == nil {
-                if !ok && (len(request.Password) > 0) && (len(request.Description) > 0) {
+                if !exists && (len(request.Password) > 0) && (len(request.Description) > 0) {
                   if ok, err := isPasswordValid(request.Password, ""); ok {
                     if h, err := getPasswordHash(request.Password); err == nil {
                       vault.Users[u] = &user{
@@ -982,7 +954,7 @@ func apiPostHandler(w http.ResponseWriter, r *http.Request) {
                     http.Error(w, err.Error(), http.StatusBadRequest)
                     return
                   }
-                } else if ok {
+                } else if exists {
                   if len(request.Description) > 0 {
                     if vault.Users[u].Description != request.Description {
                       vault.Users[u].Description = request.Description
@@ -1009,13 +981,13 @@ func apiPostHandler(w http.ResponseWriter, r *http.Request) {
               } else {
                 http.Error(w, err.Error(), http.StatusBadRequest)
               }
-            } else if profile.Type == "ldap" {
+            } else if _, ok := profile.(*ldapProfile); ok {
               var request struct {
                 Description string `json:"description"`
               }
 
               if err := json.UnmarshalRead(r.Body, &request, json.RejectUnknownMembers(true)); err == nil {
-                if !ok && len(request.Description) > 0 {
+                if !exists && len(request.Description) > 0 {
                   vault.Users[u] = &user{
                     Roles: []string{"user"},
                     Description: request.Description,
@@ -1025,7 +997,7 @@ func apiPostHandler(w http.ResponseWriter, r *http.Request) {
 
                   cflag = 1
 
-                } else if ok {
+                } else if exists {
                   if len(request.Description) > 0 {
                     if vault.Users[u].Description != request.Description {
                       vault.Users[u].Description = request.Description
@@ -1058,7 +1030,7 @@ func apiPostHandler(w http.ResponseWriter, r *http.Request) {
               http.Error(w, "User Not Modified", http.StatusNotModified)
             }
           } else {
-            http.Error(w, "Profile Not Found", http.StatusNotFound)
+            http.Error(w, "User Profile Not Found", http.StatusNotFound)
           }
         } else {
           http.Error(w, "Insufficient Privileges", http.StatusForbidden)
@@ -1351,7 +1323,7 @@ func apiDeleteHandler(w http.ResponseWriter, r *http.Request) {
             if _, ok := vault.Profiles[p]; ok {
               for _, v := range vault.Users {
                 if v.Profile == p {
-                  http.Error(w, "Profile In Use", http.StatusBadRequest)
+                  http.Error(w, "User Profile In Use", http.StatusBadRequest)
                   return
                 }
               }
@@ -1361,7 +1333,7 @@ func apiDeleteHandler(w http.ResponseWriter, r *http.Request) {
               vault.Audit[time.Now().UTC()] = &audit{
                 User: ruser,
                 Address: w.(*httpWriter).remoteHost,
-                Message: fmt.Sprintf("Deleted Profile '%s'", p),
+                Message: fmt.Sprintf("Deleted User Profile '%s'", p),
               }
 
               if err := writeVaultFile(false); err == nil {
@@ -1371,7 +1343,7 @@ func apiDeleteHandler(w http.ResponseWriter, r *http.Request) {
                 http.Error(w, err.Error(), http.StatusInternalServerError)
               }
             } else {
-              http.Error(w, "Profile Not Found", http.StatusNotFound)
+              http.Error(w, "User Profile Not Found", http.StatusNotFound)
             }
           } else {
             http.Error(w, "Permission Denied", http.StatusForbidden)
