@@ -280,6 +280,37 @@ func readVaultFile(env bool) error {
       if plaintext, err := vaultCipher.Open(nil, b[1:chacha20poly1305.NonceSizeX + 1], b[chacha20poly1305.NonceSizeX + 1:], nil); err == nil {
         if err := json.Unmarshal(plaintext, &vault, json.RejectUnknownMembers(true)); err != nil {
           return err
+
+        } else if vault.Version < 40 {
+          fmt.Fprintf(os.Stdout, "Upgrading Vault... ")
+
+          vault.Profiles = make(map[string]any)
+
+          for u := range vault.Users {
+            if len(vault.Users[u].LdapServer) > 0 {
+              p := fmt.Sprintf("ldap_%s", u)
+
+              vault.Profiles[p] = &ldapProfile{
+                LdapServer: vault.Users[u].LdapServer,
+                LdapDomain: vault.Users[u].LdapDomain,
+              }
+              vault.Users[u].LdapServer = ""
+              vault.Users[u].LdapDomain = ""
+              vault.Users[u].Profile = p
+
+            } else {
+              vault.Users[u].Profile = "userpass"
+            }
+          }
+
+          if err := writeVaultFile(false); err != nil {
+            return err
+          }
+        } else {
+          // FIXME
+          if b, err := json.Marshal(vault, jsontext.WithIndent("  "), json.Deterministic(true)); err == nil {
+            fmt.Fprintf(os.Stdout, "%s\n", b)
+          }
         }
       } else {
         return fmt.Errorf("unable to decrypt vault")
@@ -299,9 +330,6 @@ func readVaultFile(env bool) error {
 func writeVaultFile(init bool) error {
   nonce := make([]byte, chacha20poly1305.NonceSizeX)
   vault.Version, _ = strconv.Atoi(strings.ReplaceAll(strings.Split(Version, "-")[0], ".", ""))
-
-  b, _ := json.Marshal(vault, jsontext.WithIndent("  "), json.Deterministic(true))
-  fmt.Fprintf(os.Stdout, "%s\n", b)
 
   if b, err := json.Marshal(vault); err == nil {
     if _, err := rand.Read(nonce); err == nil {
@@ -580,6 +608,17 @@ func apiLoginHandler(w http.ResponseWriter, r *http.Request) {
 
         if v, ok := vault.Users[u]; ok {
           if !vault.Users[u].Disabled {
+            // FIXME
+            fmt.Fprintf(os.Stdout, "User is %s, Profile is %s\n", u, vault.Users[u].Profile)
+
+            x := vault.Profiles[vault.Users[u].Profile]
+            if _, t := x.(*ldapProfile); t {
+              fmt.Fprintf(os.Stdout, "we are ldapProfile\n")
+
+            } else {
+              fmt.Fprintf(os.Stdout, "no no no no\n")
+            }
+
             if vault.Users[u].Profile == "userpass" {
               if !verifyPassword(request.Password, v.Password) {
                 userRateLimits[key] = append(userRateLimits[key], now)
@@ -601,6 +640,9 @@ func apiLoginHandler(w http.ResponseWriter, r *http.Request) {
                 http.Error(w, err.Error(), http.StatusUnauthorized)
                 return
               }
+            } else {
+              http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
+              return
             }
 
             delete(userRateLimits, key)
@@ -860,6 +902,7 @@ func apiPostHandler(w http.ResponseWriter, r *http.Request) {
           if p != "userpass" {
             var request ldapProfile
 
+            // FIXME
             if err := json.UnmarshalRead(r.Body, &request, json.RejectUnknownMembers(true)); err == nil {
               var cflag int
               profile, ok := vault.Profiles[p].(*ldapProfile)
@@ -981,7 +1024,7 @@ func apiPostHandler(w http.ResponseWriter, r *http.Request) {
               } else {
                 http.Error(w, err.Error(), http.StatusBadRequest)
               }
-            } else if _, ok := profile.(*ldapProfile); ok {
+            } else if _, ok := profile.(*ldapProfile); ok { // FIXME
               var request struct {
                 Description string `json:"description"`
               }
