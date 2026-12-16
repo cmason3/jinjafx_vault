@@ -5,14 +5,17 @@
 - Migrated from `encoding/json` to `encoding/json/v2`
 - Migrated from `github.com/akamensky/base58` to `internal/base58`
 - Migrated from `github.com/google/uuid` to stdlib `uuid`
-- Added command line argument `-v` to enable verbose logging
-- Added command line argument `-hsts` to enable HSTS with TLS
+- Added Profiles so you don't need to define `ldap_server` and `ldap_domain` per user
+- Added command line argument `-v` to enable verbose logging for TLS handshake errors
+- Added command line argument `-hsts` to enable HSTS with TLS for WebUI
 - Added a `version` field to the Vault to ensure backwards compatibility
-- We now hide "TLS handshake error" messages unless verbose logging is enabled
-- We no longer allow invalid keys in JSON request payloads
 - Added Hybrid PQC TLS Curve SecP384r1MLKEM1024 to TLS Curve options
 - Removed old DHE based ciphers from TLS 1.2
-- Upgraded golang.org/x/crypto v0.60.0 => v0.61.0
+- Changed `/expire` to `/expired` to Expire User
+- We now hide "TLS handshake error" messages unless verbose logging is enabled
+- We no longer allow invalid keys in JSON request payloads
+- Further cosmetic enhancements to the web interface
+- Upgraded golang.org/x/crypto v0.60.0 => v0.62.0
 - Upgraded golang.org/x/sys v0.50.0 => v0.51.0
 - Upgraded golang.org/x/term v0.48.0 => v0.49.0
 

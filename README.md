@@ -200,6 +200,42 @@ There is also a JinjaFx Vault Ansible role that provides a similar `jinjafx_vaul
 </details>
 
 <details>
+ <summary><b>Get User Profiles</b><br />&nbsp;&nbsp;&nbsp;&nbsp;<code>GET</code> <code><b>/v1/profiles</b></code></summary>
+
+ #### Required Roles
+ - admin
+
+ #### Required Headers
+ - X-Vault-Token
+
+ #### Response Codes
+ | Code | Response |
+ | :-: | :-- |
+ | 200 | OK |
+ | 401 | Not Logged In |
+ | 403 | Insufficient Privileges |
+ | 418 | User Password Expired |
+
+ #### Example Request
+ ```
+ curl -sS -X GET -H "X-Vault-Token: $TOKEN" https://localhost:8443/v1/profiles
+ ```
+
+ #### Example Response
+ ```json
+ {
+   "<profile>": {
+     "profile_type": "ldap",
+     "ldap_server": "<ldap_server>",
+     "ldap_domain": "<ldap_domain>"
+   }
+ }
+ ```
+ <hr>
+
+</details>
+
+<details>
  <summary><b>Get Users</b><br />&nbsp;&nbsp;&nbsp;&nbsp;<code>GET</code> <code><b>/v1/users</b></code></summary>
 
  #### Required Roles
@@ -432,6 +468,45 @@ There is also a JinjaFx Vault Ansible role that provides a similar `jinjafx_vaul
 </details>
 
 <details>
+ <summary><b>Create or Update LDAP Profile</b><br />&nbsp;&nbsp;&nbsp;&nbsp;<code>POST</code> <code><b>/v1/profile/&lt;profile&gt;/ldap</b></code></summary>
+
+ #### Required Roles
+ - admin
+
+ #### Required Headers
+ - X-Vault-Token
+
+ #### Valid Keys
+ - profile - `^[a-z][a-z0-9_]*$`
+
+ #### Required Data
+ ```json
+ {
+   "ldap_server": "<ldap_server>",
+   "ldap_domain": "<ldap_domain>"
+ }
+ ```
+
+ #### Response Codes
+ | Code | Response |
+ | :-: | :-- |
+ | 201 | User Profile Created |
+ | 204 | User Profile Modified |
+ | 304 | User Profile Not Modified |
+ | 400 | Bad Request / Invalid Profile Name |
+ | 401 | Not Logged In |
+ | 403 | Insufficient Privileges |
+ | 418 | User Password Expired |
+
+ #### Example Request
+ ```
+ curl -sS -X POST -H "X-Vault-Token: $TOKEN" -d '{ "ldap_server": "<ldap_server>", "ldap_domain": "<ldap_domain>" }' https://localhost:8443/v1/profile/<profile>/ldap
+ ```
+ <hr>
+
+</details>
+
+<details>
  <summary><b>Create or Update UserPass User</b><br />&nbsp;&nbsp;&nbsp;&nbsp;<code>POST</code> <code><b>/v1/user/&lt;user&gt;/userpass</b></code></summary>
 
  #### Required Roles
@@ -457,7 +532,7 @@ There is also a JinjaFx Vault Ansible role that provides a similar `jinjafx_vaul
  | 201 | User Created |
  | 204 | User Modified |
  | 304 | User Not Modified |
- | 400 | Bad Request |
+ | 400 | Bad Request / User Profile Mismatch |
  | 401 | Not Logged In |
  | 403 | Insufficient Privileges |
  | 418 | User Password Expired |
@@ -471,7 +546,7 @@ There is also a JinjaFx Vault Ansible role that provides a similar `jinjafx_vaul
 </details>
 
 <details>
- <summary><b>Create or Update LDAP User</b><br />&nbsp;&nbsp;&nbsp;&nbsp;<code>POST</code> <code><b>/v1/user/&lt;user&gt;/ldaps</b></code></summary>
+ <summary><b>Create or Update LDAP User</b><br />&nbsp;&nbsp;&nbsp;&nbsp;<code>POST</code> <code><b>/v1/user/&lt;user&gt;/&lt;profile&gt;</b></code></summary>
 
  #### Required Roles
  - admin
@@ -481,13 +556,12 @@ There is also a JinjaFx Vault Ansible role that provides a similar `jinjafx_vaul
 
  #### Valid Keys
  - user - `^[a-z][a-z0-9_]*$`
+ - profile - `^[a-z][a-z0-9_]*$`
 
  #### Required Data
  ```json
  {
-   "description": "<description>",
-   "ldap_server": "<ldap server>",
-   "ldap_domain": "<ldap domain>"
+   "description": "<description>"
  }
  ```
 
@@ -497,14 +571,15 @@ There is also a JinjaFx Vault Ansible role that provides a similar `jinjafx_vaul
  | 201 | User Created |
  | 204 | User Modified |
  | 304 | User Not Modified |
- | 400 | Bad Request |
+ | 400 | Bad Request / User Profile Mismatch |
  | 401 | Not Logged In |
  | 403 | Insufficient Privileges |
+ | 404 | User Profile Not Found |
  | 418 | User Password Expired |
 
  #### Example Request
  ```
- curl -sS -X POST -H "X-Vault-Token: $TOKEN" -d '{ "description": "<description>", "ldap_server": "<ldap server>", "ldap_domain": "<ldap domain>" }' https://localhost:8443/v1/user/<user>/ldaps
+ curl -sS -X POST -H "X-Vault-Token: $TOKEN" -d '{ "description": "<description>" }' https://localhost:8443/v1/user/<user>/<profile>
  ```
  <hr>
 
@@ -542,7 +617,7 @@ There is also a JinjaFx Vault Ansible role that provides a similar `jinjafx_vaul
 </details>
 
 <details>
- <summary><b>Force Password Change for UserPass User</b><br />&nbsp;&nbsp;&nbsp;&nbsp;<code>POST</code> <code><b>/v1/user/&lt;user&gt;/expire</b></code></summary>
+ <summary><b>Force Password Change for UserPass User</b><br />&nbsp;&nbsp;&nbsp;&nbsp;<code>POST</code> <code><b>/v1/user/&lt;user&gt;/expired</b></code></summary>
 
  #### Required Roles
  - admin
@@ -564,9 +639,9 @@ There is also a JinjaFx Vault Ansible role that provides a similar `jinjafx_vaul
  | 404 | User Not Found |
  | 418 | User Password Expired |
 
- #### Example Request (Assign Admin Role)
+ #### Example Request
  ```
- curl -sS -X POST -H "X-Vault-Token: $TOKEN" https://localhost:8443/v1/user/<user>/expire
+ curl -sS -X POST -H "X-Vault-Token: $TOKEN" https://localhost:8443/v1/user/<user>/expired
  ```
  <hr>
 
@@ -594,7 +669,7 @@ There is also a JinjaFx Vault Ansible role that provides a similar `jinjafx_vaul
  | 404 | User Not Found |
  | 418 | User Password Expired |
 
- #### Example Request (Assign Admin Role)
+ #### Example Request
  ```
  curl -sS -X POST -H "X-Vault-Token: $TOKEN" https://localhost:8443/v1/user/<user>/disabled
  ```
@@ -778,6 +853,35 @@ There is also a JinjaFx Vault Ansible role that provides a similar `jinjafx_vaul
 </details>
 
 <details>
+ <summary><b>Delete User Profile</b><br />&nbsp;&nbsp;&nbsp;&nbsp;<code>DELETE</code> <code><b>/v1/profile/&lt;profile&gt;</b></code></summary>
+
+ #### Required Roles
+ - admin
+
+ #### Required Headers
+ - X-Vault-Token
+
+ #### Valid Keys
+ - profile - `^[a-z][a-z0-9_]*$`
+
+ #### Response Codes
+ | Code | Response |
+ | :-: | :-- |
+ | 204 | User Profile Deleted |
+ | 401 | Not Logged In |
+ | 403 | Insufficient Privileges / Permission Denied |
+ | 404 | User Profile Not Found / User Profile In Use |
+ | 418 | User Password Expired |
+
+ #### Example Request
+ ```
+ curl -sS -X DELETE -H "X-Vault-Token: $TOKEN" https://localhost:8443/v1/profile/<profile>
+ ```
+ <hr>
+
+</details>
+
+<details>
  <summary><b>Clear Expiration for UserPass User</b><br />&nbsp;&nbsp;&nbsp;&nbsp;<code>DELETE</code> <code><b>/v1/user/&lt;user&gt;/chage</b></code></summary>
 
  #### Required Roles
@@ -829,7 +933,7 @@ There is also a JinjaFx Vault Ansible role that provides a similar `jinjafx_vaul
  | 404 | User Not Found |
  | 418 | User Password Expired |
 
- #### Example Request (Assign Admin Role)
+ #### Example Request
  ```
  curl -sS -X DELETE -H "X-Vault-Token: $TOKEN" https://localhost:8443/v1/user/<user>/disabled
  ```

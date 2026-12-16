@@ -27,95 +27,103 @@
         if (r.status === 200) {
           r.json().then(async(namespaces) => {
             if (sessionStorage.getItem('active') === 'admin') {
-              fetch('v1/users', { signal: AbortSignal.timeout(timeout) }).then((r) => {
+              fetch('v1/profiles', { signal: AbortSignal.timeout(timeout) }).then((r) => {
                 if (r.status === 200) {
-                  r.json().then((users) => {
-                    innerHTML += '<div class="pt-2 pb-2 grid-admin">';
-                    innerHTML += '<div>';
-                    innerHTML += '<h5 class="pb-3">Vault Users</h5>';
-                    innerHTML += '<table class="table table-bordered">';
-                    innerHTML += '<thead>';
-                    innerHTML += '<tr><th>User</th><th>Roles</th><th>Description</th><th>Authentication</th><th>Namespaces</th><th>Status</th>';
-                    innerHTML += '</thead>';
-                    innerHTML += '<tbody>';
+                  r.json().then((profiles) => {
+                    fetch('v1/users', { signal: AbortSignal.timeout(timeout) }).then((r) => {
+                      if (r.status === 200) {
+                        r.json().then((users) => {
+                          innerHTML += '<div class="pt-2 pb-2 grid-admin">';
+                          innerHTML += '<div>';
+                          innerHTML += '<h5 class="pb-3">Vault Users</h5>';
+                          innerHTML += '<table class="table table-bordered">';
+                          innerHTML += '<thead>';
+                          innerHTML += '<tr><th>User</th><th>Roles</th><th>Description</th><th>Profile</th><th>Namespaces</th><th>Status</th>';
+                          innerHTML += '</thead>';
+                          innerHTML += '<tbody>';
+      
+                          for (let u of Object.keys(users).sort((a, b) => {
+                            if (a === 'root') {
+                              return -1;
+                            }
+                            return a[1] - b[1];
+                          })) {
+                            innerHTML += '<tr class="font-monospace">';
+                            innerHTML += '<td>' + quote(u) + '</td>';
+      
+                            innerHTML += '<td>';
+                            let nroles = users[u]['roles'].length;
+                            for (let r of users[u]['roles'].sort()) {
+                              if (r === 'admin') {
+                                innerHTML += '<span class="badge text-bg-danger' + (--nroles ? ' me-2' : '') + '">Admin</span>';
+      
+                              } else if (r === 'user') {
+                                innerHTML += '<span class="badge text-bg-success' + (--nroles ? ' me-2' : '') + '">User</span>';
+                              }
+                            }
+                            innerHTML += '</td>';
+                            innerHTML += '<td>' + quote(users[u]['description']) + '</td>';
 
-                    for (let u of Object.keys(users).sort((a, b) => {
-                      if (a === 'root') {
-                        return -1;
-                      }
-                      return a[1] - b[1];
-                    })) {
-                      innerHTML += '<tr>';
-                      innerHTML += '<td>' + quote(u) + '</td>';
+                            if (users[u]['profile'] === 'userpass') {
+                              innerHTML += '<td>userpass</td>';
 
-                      innerHTML += '<td>';
-                      let nroles = users[u]['roles'].length;
-                      for (let r of users[u]['roles'].sort()) {
-                        if (r === 'admin') {
-                          innerHTML += '<span class="badge text-bg-danger' + (--nroles ? ' me-2' : '') + '">Admin</span>';
-
-                        } else if (r === 'user') {
-                          innerHTML += '<span class="badge text-bg-light' + (--nroles ? ' me-2' : '') + '">User</span>';
-                        }
-                      }
-                      innerHTML += '</td>';
-                      innerHTML += '<td>' + quote(users[u]['description']) + '</td>';
-
-                      if (users[u].hasOwnProperty('password')) {
-                        innerHTML += '<td>Local</td>';
-
-                      } else if (users[u].hasOwnProperty('ldap_server')) {
-                        innerHTML += '<td>ldaps://' + users[u]['ldap_server'] + '</td>';
-                      }
-
-                      if (users[u].hasOwnProperty('namespaces') && Object.keys(users[u]['namespaces']).length) {
-                        innerHTML += '<td>';
-                        for (let ns of Object.keys(users[u]['namespaces']).sort()) {
-                          if (users[u]['namespaces'][ns] === 'rw') {
-                            innerHTML += '<span class="me-2 font-monospace">' + quote(ns) + '</span><span class="badge text-bg-danger">r/w</span><br />';
-
-                          } else {
-                            innerHTML += '<span class="me-2 font-monospace">' + quote(ns) + '</span><span class="badge text-bg-light">ro</span><br />';
+                            } else if (profiles[users[u]['profile']]['profile_type'] === 'ldap') {
+                              innerHTML += '<td>' + quote(users[u]['profile']) + '<br />- ldaps://' + quote(profiles[users[u]['profile']]['ldap_server']) + '</td>';
+                            }
+      
+                            if (users[u].hasOwnProperty('namespaces') && Object.keys(users[u]['namespaces']).length) {
+                              innerHTML += '<td>';
+                              for (let ns of Object.keys(users[u]['namespaces']).sort()) {
+                                if (users[u]['namespaces'][ns] === 'rw') {
+                                  innerHTML += '<span class="me-2">' + quote(ns) + '</span><span class="badge text-bg-danger">r/w</span><br />';
+      
+                                } else {
+                                  innerHTML += '<span class="me-2">' + quote(ns) + '</span><span class="badge text-bg-success">ro</span><br />';
+                                }
+                              }
+                              innerHTML += '</td>';
+      
+                            } else {
+                              innerHTML += '<td>-</td>';
+                            }
+      
+                            if (users[u].hasOwnProperty('flags') && users[u]['flags'].includes('expired')) {
+                              innerHTML += '<td><span class="badge text-bg-warning">Expired</span></td>';
+                            }
+                            else if (users[u]['disabled']) {
+                              innerHTML += '<td><span class="badge text-bg-light">Disabled</span></td>';
+      
+                            } else {
+                              innerHTML += '<td><span class="badge text-bg-success">Enabled</span></td>';
+                            }
+                            innerHTML += '</tr>';
                           }
-                        }
-                        innerHTML += '</td>';
-
+      
+                          innerHTML += '</tbody>';
+                          innerHTML += '</table>';
+                          innerHTML += '</div>';
+      
+                          innerHTML += '<div>';
+                          innerHTML += '<h5 class="pb-3">Namespaces</h5>';
+                          innerHTML += '<table class="table table-borderless">';
+                          innerHTML += '<tbody>';
+      
+                          if (Object.keys(namespaces).length) {
+                            for (let ns of Object.keys(namespaces).sort()) {
+                              innerHTML += '<tr><td class="font-monospace">' + quote(ns) + '</td></tr>';
+                            }
+                          } else {
+                            innerHTML += '<tr><td class="text-danger">No Namespaces</td></tr>';
+                          }
+      
+                          innerHTML += '</tbody>';
+                          innerHTML += '</table>';
+                          content.innerHTML = innerHTML + '</div>';
+                        });
                       } else {
-                        innerHTML += '<td>-</td>';
+                        window.location.reload();
                       }
-
-                      if (users[u].hasOwnProperty('flags') && users[u]['flags'].includes('expired')) {
-                        innerHTML += '<td><span class="badge text-bg-warning">Expired</span></td>';
-                      }
-                      else if (users[u]['disabled']) {
-                        innerHTML += '<td><span class="badge text-bg-danger">Disabled</span></td>';
-
-                      } else {
-                        innerHTML += '<td><span class="badge text-bg-light">Enabled</span></td>';
-                      }
-                      innerHTML += '</tr>';
-                    }
-
-                    innerHTML += '</tbody>';
-                    innerHTML += '</table>';
-                    innerHTML += '</div>';
-
-                    innerHTML += '<div>';
-                    innerHTML += '<h5 class="pb-3">Namespaces</h5>';
-                    innerHTML += '<table class="table table-borderless">';
-                    innerHTML += '<tbody>';
-
-                    if (Object.keys(namespaces).length) {
-                      for (let ns of Object.keys(namespaces).sort()) {
-                        innerHTML += '<tr><td class="font-monospace">' + quote(ns) + '</td></tr>';
-                      }
-                    } else {
-                      innerHTML += '<tr><td class="text-danger">No Namespaces</td></tr>';
-                    }
-
-                    innerHTML += '</tbody>';
-                    innerHTML += '</table>';
-                    content.innerHTML = innerHTML + '</div>';
+                    });
                   });
                 } else {
                   window.location.reload();
@@ -359,6 +367,7 @@
             } else {
               r.json().then((obj) => {
                 document.getElementById('api_request').value = JSON.stringify(obj, null, 2);
+                document.getElementById('api_request').scrollTop = 0;
               });
             }
           });
