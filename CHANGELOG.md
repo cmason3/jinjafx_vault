@@ -1,6 +1,6 @@
 # CHANGELOG
 
-### [v0.4.0] - In Development
+### [v0.4.0] - December 17, 2026
 - Updated minimum Go version to 1.27
 - Migrated from `encoding/json` to `encoding/json/v2`
 - Migrated from `github.com/akamensky/base58` to `internal/base58`
