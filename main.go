@@ -52,7 +52,7 @@ import (
   "github.com/cmason3/jinjafx_vault/internal/base58"
 )
 
-const Version = "0.4.0"
+const Version = "0.5.0-DEV"
 
 var args struct {
   listen, tlsCrt, tlsKey string
@@ -562,6 +562,9 @@ func apiHandler() http.HandlerFunc {
       } else {
         apiPostHandler(w, r)
       }
+    } else if r.Method == http.MethodPatch {
+      apiPatchHandler(w, r)
+    
     } else if r.Method == http.MethodDelete {
       apiDeleteHandler(w, r)
 
@@ -898,6 +901,7 @@ func apiPostHandler(w http.ResponseWriter, r *http.Request) {
         } else {
           http.Error(w, "Insufficient Privileges", http.StatusForbidden)
         }
+      /*
       } else if m := regexp.MustCompile(`^/profile/(` + rProfile + `)/ldap$`).FindStringSubmatch(r.URL.Path); m != nil { // Create or Update LDAP Profile
         p := strings.ToLower(m[1])
 
@@ -1268,7 +1272,8 @@ func apiPostHandler(w http.ResponseWriter, r *http.Request) {
         } else {
           http.Error(w, "Insufficient Privileges", http.StatusForbidden)
         }
-      } else if m := regexp.MustCompile(`^/data/(` + rNamespace + `)/(` + rVariable + `)$`).FindStringSubmatch(r.URL.Path); m != nil { // Create or Update Namespace Variable
+      */
+      } else if m := regexp.MustCompile(`^/data/(` + rNamespace + `)/(` + rVariable + `)$`).FindStringSubmatch(r.URL.Path); m != nil { // Create/Update Namespace Variable
         ns := strings.ToLower(m[1])
         k := strings.ToLower(m[2])
 
@@ -1290,7 +1295,7 @@ func apiPostHandler(w http.ResponseWriter, r *http.Request) {
         } else {
           http.Error(w, "Insufficient Privileges", http.StatusForbidden)
         }
-      } else if m := regexp.MustCompile(`^/data/(` + rNamespace + `)$`).FindStringSubmatch(r.URL.Path); m != nil { // Create or Update Namespace Variables
+      } else if m := regexp.MustCompile(`^/data/(` + rNamespace + `)$`).FindStringSubmatch(r.URL.Path); m != nil { // Create/Update Namespace Variables
         ns := strings.ToLower(m[1])
 
         if v, ok := vault.Users[ruser].Namespaces[ns]; ok && v == "rw" {
@@ -1321,6 +1326,29 @@ func apiPostHandler(w http.ResponseWriter, r *http.Request) {
         } else {
           http.Error(w, "Insufficient Privileges", http.StatusForbidden)
         }
+      } else {
+        http.Error(w, http.StatusText(http.StatusNotFound), http.StatusNotFound)
+      }
+    } else {
+      http.Error(w, "User Password Expired - Password Change Required", http.StatusTeapot)
+    }
+  } else {
+    http.Error(w, "Not Logged In", http.StatusUnauthorized)
+  }
+}
+
+func apiPatchHandler(w http.ResponseWriter, r *http.Request) {
+  vaultMutex.Lock()
+  defer vaultMutex.Unlock()
+
+  if ruser, ok, expired := isAuthenticated(w, r, true); ok {
+    if !expired {
+      if m := regexp.MustCompile(`^/profile/(` + rProfile + `)$`).FindStringSubmatch(r.URL.Path); m != nil { // Update User Profile
+        // TODO
+
+      } else if m := regexp.MustCompile(`^/user/(` + rUser + `)$`).FindStringSubmatch(r.URL.Path); m != nil { // Update User
+        // TODO
+
       } else {
         http.Error(w, http.StatusText(http.StatusNotFound), http.StatusNotFound)
       }
@@ -1371,7 +1399,7 @@ func apiDeleteHandler(w http.ResponseWriter, r *http.Request) {
         } else {
           http.Error(w, "Insufficient Privileges", http.StatusForbidden)
         }
-      } else if m := regexp.MustCompile(`^/profile/(` + rProfile + `)$`).FindStringSubmatch(r.URL.Path); m != nil { // Delete Profile
+      } else if m := regexp.MustCompile(`^/profile/(` + rProfile + `)$`).FindStringSubmatch(r.URL.Path); m != nil { // Delete User Profile
         p := strings.ToLower(m[1])
 
         if slices.Contains(vault.Users[ruser].Roles, "admin") {
@@ -1436,6 +1464,7 @@ func apiDeleteHandler(w http.ResponseWriter, r *http.Request) {
         } else {
           http.Error(w, "Insufficient Privileges", http.StatusForbidden)
         }
+      /*
       } else if m := regexp.MustCompile(`^/user/(` + rUser + `)/chage$`).FindStringSubmatch(r.URL.Path); m != nil { // Clear Expiration for UserPass User
         u := strings.ToLower(m[1])
 
@@ -1576,6 +1605,7 @@ func apiDeleteHandler(w http.ResponseWriter, r *http.Request) {
         } else {
           http.Error(w, "Insufficient Privileges", http.StatusForbidden)
         }
+      */
       } else if m := regexp.MustCompile(`^/data/(` + rNamespace + `)/(` + rVariable + `)$`).FindStringSubmatch(r.URL.Path); m != nil { // Delete Namespace Variable
         ns := strings.ToLower(m[1])
         k := strings.ToLower(m[2])

@@ -1,5 +1,8 @@
 # CHANGELOG
 
+### [v0.5.0] - In Development
+- Major changes to the REST API to try and simplify it
+
 ### [v0.4.0] - December 17, 2026
 - Updated minimum Go version to 1.27
 - Migrated from `encoding/json` to `encoding/json/v2`
@@ -94,6 +97,7 @@
 - Initial release
 
 
+[v0.5.0]: https://github.com/cmason3/jinjafx_vault/compare/v0.4.0...v0.5.0
 [v0.4.0]: https://github.com/cmason3/jinjafx_vault/compare/v0.3.8...v0.4.0
 [v0.3.8]: https://github.com/cmason3/jinjafx_vault/compare/v0.3.7...v0.3.8
 [v0.3.7]: https://github.com/cmason3/jinjafx_vault/compare/v0.3.6...v0.3.7
