@@ -115,6 +115,9 @@ There is also a JinjaFx Vault Ansible role that provides a similar `jinjafx_vaul
 
 ### REST API Methods
 
+> [!CAUTION]
+> The REST API isn't currently considered stable - there still might be changes to the following methods.
+
 <details>
  <summary><b>Get Audit Log</b><br />&nbsp;&nbsp;&nbsp;&nbsp;<code>GET</code> <code><b>/v1/audit</b></code></summary>
 
