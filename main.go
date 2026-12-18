@@ -564,7 +564,7 @@ func apiHandler() http.HandlerFunc {
       }
     } else if r.Method == http.MethodPatch {
       apiPatchHandler(w, r)
-    
+
     } else if r.Method == http.MethodDelete {
       apiDeleteHandler(w, r)
 
