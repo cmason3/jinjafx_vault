@@ -901,66 +901,42 @@ func apiPostHandler(w http.ResponseWriter, r *http.Request) {
         } else {
           http.Error(w, "Insufficient Privileges", http.StatusForbidden)
         }
-      /*
-      } else if m := regexp.MustCompile(`^/profile/(` + rProfile + `)/ldap$`).FindStringSubmatch(r.URL.Path); m != nil { // Create or Update LDAP Profile
+      } else if m := regexp.MustCompile(`^/profile/(` + rProfile + `)/ldap$`).FindStringSubmatch(r.URL.Path); m != nil { // Create LDAP User Profile
         p := strings.ToLower(m[1])
 
         if slices.Contains(vault.Users[ruser].Roles, "admin") {
           if p != "userpass" {
-            if slices.Contains([]string{"disabled", "expired", "chage", "roles", "namespaces"}, p) {
-              http.Error(w, "Invalid Profile Name", http.StatusBadRequest)
-              return
-            }
-
             var request struct {
               LdapServer string `json:"ldap_server"`
               LdapDomain string `json:"ldap_domain"`
             }
 
             if err := json.UnmarshalRead(r.Body, &request, json.RejectUnknownMembers(true)); err == nil {
-              var cflag int
-
-              if _, ok := vault.Profiles[p]; !ok && (len(request.LdapServer) > 0) && (len(request.LdapDomain) > 0) {
-                vault.Profiles[p] = &profile{
-                  ProfileType: "ldap",
-                  LdapServer: request.LdapServer,
-                  LdapDomain: request.LdapDomain,
-                }
-                cflag = 1
-
-              } else if ok {
-                if len(request.LdapServer) > 0 {
-                  if vault.Profiles[p].LdapServer != request.LdapServer {
-                    vault.Profiles[p].LdapServer = request.LdapServer
-                    cflag = 2
+              if _, ok := vault.Profiles[p]; !ok {
+                if (len(request.LdapServer) > 0) && (len(request.LdapDomain) > 0) {
+                  vault.Profiles[p] = &profile{
+                    ProfileType: "ldap",
+                    LdapServer: request.LdapServer,
+                    LdapDomain: request.LdapDomain,
                   }
-                }
-                if len(request.LdapDomain) > 0 {
-                  if vault.Profiles[p].LdapDomain != request.LdapDomain {
-                    vault.Profiles[p].LdapDomain = request.LdapDomain
-                    cflag = 2
+
+                  vault.Audit[time.Now().UTC()] = &audit{
+                    User: ruser,
+                    Address: w.(*httpWriter).remoteHost,
+                    Message: fmt.Sprintf("Created LDAP User Profile '%s'", p),
                   }
-                }
-              } else {
-                http.Error(w, http.StatusText(http.StatusBadRequest), http.StatusBadRequest)
-                return
-              }
 
-              if cflag > 0 {
-                vault.Audit[time.Now().UTC()] = &audit{
-                  User: ruser,
-                  Address: w.(*httpWriter).remoteHost,
-                  Message: fmt.Sprintf("%s User Profile '%s'", ternary(cflag == 1, "Created", "Updated"), p),
-                }
+                  if err := writeVaultFile(false); err == nil {
+                    w.WriteHeader(http.StatusCreated)
 
-                if err := writeVaultFile(false); err == nil {
-                  w.WriteHeader(ternary(cflag == 1, http.StatusCreated, http.StatusNoContent))
-
+                  } else {
+                    http.Error(w, err.Error(), http.StatusInternalServerError)
+                  }
                 } else {
-                  http.Error(w, err.Error(), http.StatusInternalServerError)
+                  http.Error(w, http.StatusText(http.StatusBadRequest), http.StatusBadRequest)
                 }
               } else {
-                http.Error(w, "User Profile Not Modified", http.StatusNotModified)
+                http.Error(w, "USer Profile Already Exists", http.StatusConflict)
               }
             } else {
               http.Error(w, err.Error(), http.StatusBadRequest)
@@ -971,6 +947,7 @@ func apiPostHandler(w http.ResponseWriter, r *http.Request) {
         } else {
           http.Error(w, "Insufficient Privileges", http.StatusForbidden)
         }
+      /*
       } else if m := regexp.MustCompile(`^/user/(` + rUser + `)/chage/([1-9][0-9]*)(hr|dy|wk|mh|yr)$`).FindStringSubmatch(r.URL.Path); m != nil { // Set Expiration for UserPass User
         u := strings.ToLower(m[1])
 
@@ -1344,8 +1321,68 @@ func apiPatchHandler(w http.ResponseWriter, r *http.Request) {
   if ruser, ok, expired := isAuthenticated(w, r, true); ok {
     if !expired {
       if m := regexp.MustCompile(`^/profile/(` + rProfile + `)$`).FindStringSubmatch(r.URL.Path); m != nil { // Update User Profile
-        // TODO
+        p := strings.ToLower(m[1])
 
+        if slices.Contains(vault.Users[ruser].Roles, "admin") {
+          if p != "userpass" {
+            if _, ok := vault.Profiles[p]; ok {
+              if vault.Users[ruser].Profile != p {
+                if vault.Profiles[p].ProfileType == "ldap" {
+                  var request struct {
+                    LdapServer string `json:"ldap_server"`
+                    LdapDomain string `json:"ldap_domain"`
+                  }
+
+                  var cflag bool
+
+                  if err := json.UnmarshalRead(r.Body, &request, json.RejectUnknownMembers(true)); err == nil {
+                    if len(request.LdapServer) > 0 {
+                      if vault.Profiles[p].LdapServer != request.LdapServer {
+                        vault.Profiles[p].LdapServer = request.LdapServer
+                        cflag = true
+                      }
+                    }
+                    if len(request.LdapDomain) > 0 {
+                      if vault.Profiles[p].LdapDomain != request.LdapDomain {
+                        vault.Profiles[p].LdapDomain = request.LdapDomain
+                        cflag = true
+                      }
+                    }
+
+                    if cflag {
+                      vault.Audit[time.Now().UTC()] = &audit{
+                        User: ruser,
+                        Address: w.(*httpWriter).remoteHost,
+                        Message: fmt.Sprintf("Updated LDAP User Profile '%s'", p),
+                      }
+    
+                      if err := writeVaultFile(false); err == nil {
+                        w.WriteHeader(http.StatusNoContent)
+    
+                      } else {
+                        http.Error(w, err.Error(), http.StatusInternalServerError)
+                      }
+                    } else {
+                      http.Error(w, "User Profile Not Modified", http.StatusNotModified)
+                    }
+                  } else {
+                    http.Error(w, err.Error(), http.StatusBadRequest)
+                  }
+                } else {
+                  http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
+                }
+              } else {
+                http.Error(w, "Permission Denied", http.StatusForbidden)
+              }
+            } else {
+              http.Error(w, "User Profile Not Found", http.StatusNotFound)
+            }
+          } else {
+            http.Error(w, "Permission Denied", http.StatusForbidden)
+          }
+        } else {
+          http.Error(w, "Insufficient Privileges", http.StatusForbidden)
+        }
       } else if m := regexp.MustCompile(`^/user/(` + rUser + `)$`).FindStringSubmatch(r.URL.Path); m != nil { // Update User
         // TODO
 
