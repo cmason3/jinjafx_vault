@@ -18,6 +18,7 @@
 package main
 
 import (
+  "io"
   "os"
   "fmt"
   "net"
@@ -49,6 +50,7 @@ import (
   "golang.org/x/crypto/argon2"
   "golang.org/x/crypto/chacha20poly1305"
   "github.com/go-ldap/ldap/v3"
+  "github.com/google/jsonschema-go/jsonschema"
   "github.com/cmason3/jinjafx_vault/internal/base58"
 )
 
@@ -906,13 +908,13 @@ func apiPostHandler(w http.ResponseWriter, r *http.Request) {
 
         if slices.Contains(vault.Users[ruser].Roles, "admin") {
           if p != "userpass" {
-            var request struct {
-              LdapServer string `json:"ldap_server"`
-              LdapDomain string `json:"ldap_domain"`
-            }
+            if _, ok := vault.Profiles[p]; !ok {
+              var request struct {
+                LdapServer string `json:"ldap_server"`
+                LdapDomain string `json:"ldap_domain"`
+              }
 
-            if err := json.UnmarshalRead(r.Body, &request, json.RejectUnknownMembers(true)); err == nil {
-              if _, ok := vault.Profiles[p]; !ok {
+              if err := json.UnmarshalRead(r.Body, &request, json.RejectUnknownMembers(true)); err == nil {
                 if (len(request.LdapServer) > 0) && (len(request.LdapDomain) > 0) {
                   vault.Profiles[p] = &profile{
                     ProfileType: "ldap",
@@ -936,10 +938,10 @@ func apiPostHandler(w http.ResponseWriter, r *http.Request) {
                   http.Error(w, http.StatusText(http.StatusBadRequest), http.StatusBadRequest)
                 }
               } else {
-                http.Error(w, "USer Profile Already Exists", http.StatusConflict)
+                http.Error(w, err.Error(), http.StatusBadRequest)
               }
             } else {
-              http.Error(w, err.Error(), http.StatusBadRequest)
+              http.Error(w, "User Profile Already Exists", http.StatusConflict)
             }
           } else {
             http.Error(w, "Permission Denied", http.StatusForbidden)
@@ -1125,6 +1127,101 @@ func apiPostHandler(w http.ResponseWriter, r *http.Request) {
         } else {
           http.Error(w, "Insufficient Privileges", http.StatusForbidden)
         }
+      */
+      } else if m := regexp.MustCompile(`^/user/(` + rUser + `)/(` + rProfile + `)$`).FindStringSubmatch(r.URL.Path); m != nil { // Create User
+        u := strings.ToLower(m[1])
+        //p := strings.ToLower(m[2])
+
+        if slices.Contains(vault.Users[ruser].Roles, "admin") {
+          if _, ok := vault.Users[u]; !ok {
+            body := bytes.NewBuffer(nil)
+            if _, err := io.Copy(body, r.Body); err == nil {
+              var schema = `{
+                "required": ["description", "roles", "password"],
+                "properties": {
+                  "description": { "type": "string", "pattern": "\\S+" },
+                  "roles": { "type": "array", "items": { "type": "string", "enum": ["admin", "user"] }, "minItems": 1 },
+                  "password": { "type": "string", "pattern": "\\S+", "minLength": 8 },
+                  "expires": { "type": "string", "pattern": "^[1-9][0-9]*(hr|dy|wk|mh|yr)$" },
+                  "expired": { "type": "boolean" }
+                },
+                "additionalProperties": false
+              }`
+
+              var s jsonschema.Schema
+              if err := json.Unmarshal([]byte(schema), &s); err == nil {
+                if rs, err := s.Resolve(&jsonschema.ResolveOptions{}); err == nil {
+                  tmap := make(map[string]any)
+                  if err := json.Unmarshal(body.Bytes(), &tmap); err == nil {
+                    if err = rs.Validate(&tmap); err == nil {
+                      fmt.Fprintf(os.Stdout, "Validated\n")
+
+                    } else {
+                      http.Error(w, err.Error(), http.StatusBadRequest)
+                    }
+                  } else {
+                    http.Error(w, err.Error(), http.StatusBadRequest)
+                  }
+                } else {
+                  http.Error(w, err.Error(), http.StatusInternalServerError)
+                }
+              } else {
+                http.Error(w, err.Error(), http.StatusInternalServerError)
+              }
+            } else {
+              http.Error(w, err.Error(), http.StatusBadRequest)
+            }
+
+
+            /*
+            if p == "userpass" {
+              var request struct {
+                Description string `json:"description"`
+                Roles []string `json:"roles"`
+                Password string `json:"password"`
+                Expires string `json:"expires,omitempty"`
+                Expired bool `json:"expired,omitzero"`
+              }
+
+              if err := json.UnmarshalRead(r.Body, &request, json.RejectUnknownMembers(true)); err == nil {
+
+
+                    b, _ := json.Marshal(&request)
+                    fmt.Fprintf(os.Stdout, "%s\n", b)
+                    t := make(map[string]any)
+                    json.Unmarshal(b, &t)
+
+                    if err = rs.Validate(&t); err == nil {
+                      fmt.Fprintf(os.Stdout, "Validated\n")
+
+                    } else {
+                      fmt.Fprintf(os.Stdout, "Error 1\n")
+                      http.Error(w, err.Error(), http.StatusBadRequest)
+                    }
+                  } else {
+                    http.Error(w, err.Error(), http.StatusInternalServerError)
+                  }
+                } else {
+                  http.Error(w, err.Error(), http.StatusInternalServerError)
+                }
+              } else {
+                fmt.Fprintf(os.Stdout, "Error 2\n")
+                http.Error(w, err.Error(), http.StatusBadRequest)
+              }
+            } else if _, ok := vault.Profiles[p]; ok {
+              // TODO
+  
+            } else {
+              http.Error(w, "User Profile Not Found", http.StatusNotFound)
+            }
+            */
+          } else {
+            http.Error(w, "User Already Exists", http.StatusConflict)
+          }
+        } else {
+          http.Error(w, "Insufficient Privileges", http.StatusForbidden)
+        }
+      /*
       } else if m := regexp.MustCompile(`^/user/(` + rUser + `)/(` + rProfile + `)$`).FindStringSubmatch(r.URL.Path); m != nil { // Create or Update User
         u := strings.ToLower(m[1])
         p := strings.ToLower(m[2])

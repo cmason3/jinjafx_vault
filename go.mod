@@ -4,6 +4,7 @@ go 1.27.0
 
 require (
 	github.com/go-ldap/ldap/v3 v3.4.15
+	github.com/google/jsonschema-go v0.4.4
 	golang.org/x/crypto v0.62.0
 	golang.org/x/term v0.49.0
 )
