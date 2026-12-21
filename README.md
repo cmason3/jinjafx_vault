@@ -163,7 +163,7 @@ The REST API isn't currently considered stable, so there might be changes to the
 }
 ```
 
-**OK Response:**
+**Response Body (200: OK):**
 ```json
 {
   "token": "6b5ee43f-8b0f-4189-9d65-d7e9bf4534da"
@@ -202,7 +202,7 @@ The REST API isn't currently considered stable, so there might be changes to the
 - Admin
 - User
 
-**OK Response:**
+**Response Body (200: OK):**
 ```json
 {
   "user": "root",
@@ -225,7 +225,7 @@ The REST API isn't currently considered stable, so there might be changes to the
 **Required Roles:**
 - Admin
 
-**OK Response:**
+**Response Body (200: OK):**
 ```json
 {
   "2026-08-24T12:44:00.925439627Z": {
@@ -267,7 +267,7 @@ The REST API isn't currently considered stable, so there might be changes to the
 **Required Roles:**
 - Admin
 
-**OK Response:**
+**Response Body (200: OK):**
 ```json
 {
   "<profile>": {
