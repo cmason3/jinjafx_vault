@@ -118,6 +118,7 @@ There is also a JinjaFx Vault Ansible role that provides a similar `jinjafx_vaul
 | Description | Method | URL | Request Body | Required Roles |
 | :-- | :-: | :-- | :-- | :-- |
 | Login to Vault | `POST` | `/v1/login` | <pre lang="json">{&#13;  "user": "&lt;user&gt;",&#13;  "password": "&lt;password&gt;"&#13;}</pre> | <ul><li>Admin</li><li>User</li></ul> |
+| Logout from Vault | `POST` | `/v1/logout` | | <ul><li>Admin</li><li>User</li></ul> |
 
 
 <!--
