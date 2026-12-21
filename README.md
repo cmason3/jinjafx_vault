@@ -115,9 +115,13 @@ There is also a JinjaFx Vault Ansible role that provides a similar `jinjafx_vaul
 
 ### REST API Methods
 
-*Login to Vault* `POST /v1/login`
+**Login to Vault** `POST /v1/login`
 
-*Request Body:*
+**Required Roles**
+- Admin
+- User
+
+**Request Body**
 
 ```json
 {
@@ -126,6 +130,12 @@ There is also a JinjaFx Vault Ansible role that provides a similar `jinjafx_vaul
 }
 ```
 
+**Response Codes**
+| Code | Response |
+| :-: | :-- |
+| 200 | OK |
+| 401 | Not Logged In |
+| 403 | Insufficient Privileges |
 
 
 
