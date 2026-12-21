@@ -176,31 +176,69 @@ The REST API isn't currently considered stable, so there might be changes to the
 
 <hr>
 
+:large_orange_diamond: **Who Am I?** `GET /v1/whoami`
 
-<!--
+**Required Roles:**
+- Admin
+- User
 
-| Description | Method | URL | Request Body | Required Roles |
-| :-- | :-: | :-- | :-- | :-- |
-| Login to Vault | `POST` | `/v1/login` | <pre lang="json">{&#13;  "user": "&lt;user&gt;",&#13;  "password": "&lt;password&gt;"&#13;}</pre> | <ul><li>Admin</li><li>User</li></ul> |
-| Logout from Vault | `POST` | `/v1/logout` | - | <ul><li>Admin</li><li>User</li></ul> |
-| Who Am I? | `GET` | `/v1/whoami` | - | <ul><li>Admin</li><li>User</li></ul> |
-| Get Audit Log | `GET` | `/v1/audit` | - | <ul><li>Admin</li></ul> |
-| Get User Profiles | `GET` | `/v1/profiles` | - | <ul><li>Admin</li></ul> |
-| Create LDAP Profile | `POST` | `/v1/profile/<profile>/ldap` | <pre lang="json">{&#13;  "ldap_server": "&lt;ldap_server&gt;",&#13;  "ldap_domain": "&lt;ldap_domain&gt;"&#13;}</pre> | <ul><li>Admin</li></ul> |
-
-
-
-<table>
-<tr><th>Description</th><th>Method</th><th>URL</th><th>Request Body</th><th>Required Roles</th></tr>
-<tr><td>Login to Vault</td><td><code>POST</code></td><td><code>/v1/login</code></td><td>
-
+**Example Response:**
 ```json
+{
+  "user": "root",
+  "roles": ["admin"]
+}
 ```
-</td><td><ul><li>Admin</li><li>User</li></ul></td></tr>
-</table>
 
+**Response Codes:**
+| Code | Response |
+| :-: | :-- |
+| 200 | OK |
+| 401 | Not Logged In |
+| 418 | User Password Expired - Password Change Required |
 
--->
+<hr>
+
+:large_orange_diamond: **Get Audit Log** `GET /v1/audit`
+
+**Required Roles:**
+- Admin
+
+**Example Response:**
+```json
+{
+  "2026-08-24T12:44:00.925439627Z": {
+    "user": "system",
+    "address": "local",
+    "message": "Vault Initialised"
+  },
+  "2026-08-24T12:46:33.183923586Z": {
+    "user": "root",
+    "address": "127.0.0.1",
+    "message": "Created UserPass User '<user>'"
+  },
+  "2026-08-24T14:09:39.32707299Z": {
+    "user": "root",
+    "address": "127.0.0.1",
+    "message": "Created Namespace '<namespace>'"
+  },
+  "2026-08-24T14:10:57.545217863Z": {
+    "user": "root",
+    "address": "127.0.0.1",
+    "message": "Assigned User '<user>' to Namespace '<namespace>' as 'rw'"
+  }
+}
+```
+
+**Response Codes:**
+| Code | Response |
+| :-: | :-- |
+| 200 | OK |
+| 401 | Not Logged In |
+| 403 | Insufficient Privileges |
+| 418 | User Password Expired - Password Change Required |
+
+<hr>
 
 
 
