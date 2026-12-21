@@ -72,7 +72,8 @@ type user struct {
   LastChanged time.Time `json:"last_changed,omitzero"`
   LdapServer string `json:"ldap_server,omitempty"` // Deprecated
   LdapDomain string `json:"ldap_domain,omitempty"` // Deprecated
-  Expiry string `json:"expiry,omitempty"`
+  Expires string `json:"expires,omitempty"`
+  Expiry string `json:"expires,omitempty"` // Deprecated
   Profile string `json:"profile"`
   Flags []string `json:"flags,omitempty"`
   Disabled bool `json:"disabled"`
@@ -194,11 +195,11 @@ func isUserExpired(u string) bool {
     return true
   }
 
-  if ln := len(vault.Users[u].Expiry); ln > 0 {
+  if ln := len(vault.Users[u].Expires); (ln > 0) && (vault.Users[u].Expires != "never") {
     var d time.Duration
-    n, _ := strconv.Atoi(vault.Users[u].Expiry[:ln-2])
+    n, _ := strconv.Atoi(vault.Users[u].Expires[:ln-2])
 
-    switch vault.Users[u].Expiry[ln-2:] {
+    switch vault.Users[u].Expires[ln-2:] {
       case "hr":
         d = time.Duration(n) * time.Hour
       case "dy":
@@ -251,6 +252,25 @@ func isAuthenticated(w http.ResponseWriter, r *http.Request, sru bool) (string, 
   return "", false, false
 }
 
+func validate(schema string, request []byte) error {
+  var rs *jsonschema.Resolved
+  var s jsonschema.Schema
+  var err error
+
+  if err = json.Unmarshal([]byte(schema), &s); err == nil {
+    if rs, err = s.Resolve(&jsonschema.ResolveOptions{}); err == nil {
+      tmap := make(map[string]any)
+
+      if err = json.Unmarshal(request, &tmap); err == nil {
+        if err = rs.Validate(&tmap); err == nil {
+          return nil
+        }
+      }
+    }
+  }
+  return err
+}
+
 func readVaultFile(env bool) error {
   var vaultKey []byte
   var dflag bool
@@ -284,35 +304,59 @@ func readVaultFile(env bool) error {
         if err := json.Unmarshal(plaintext, &vault, json.RejectUnknownMembers(true)); err != nil {
           return err
 
-        } else if vault.Version < 40 { // Deprecated
-          vault.Profiles = make(map[string]*profile)
+        } else {
+          if vault.Version < 40 {
+            vault.Profiles = make(map[string]*profile)
 
-          for u := range vault.Users {
-            if len(vault.Users[u].LdapServer) > 0 {
-              p := fmt.Sprintf("ldap_%s", u)
+            for u := range vault.Users {
+              if len(vault.Users[u].LdapServer) > 0 {
+                p := fmt.Sprintf("ldap_%s", u)
 
-              vault.Profiles[p] = &profile{
-                ProfileType: "ldap",
-                LdapServer: vault.Users[u].LdapServer,
-                LdapDomain: vault.Users[u].LdapDomain,
+                vault.Profiles[p] = &profile{
+                  ProfileType: "ldap",
+                  LdapServer: vault.Users[u].LdapServer,
+                  LdapDomain: vault.Users[u].LdapDomain,
+                }
+                vault.Users[u].LdapServer = ""
+                vault.Users[u].LdapDomain = ""
+                vault.Users[u].Profile = p
+
+              } else {
+                vault.Users[u].Profile = "userpass"
               }
-              vault.Users[u].LdapServer = ""
-              vault.Users[u].LdapDomain = ""
-              vault.Users[u].Profile = p
+            }
 
-            } else {
-              vault.Users[u].Profile = "userpass"
+            vault.Audit[time.Now().UTC()] = &audit{
+              User: "system",
+              Address: "local",
+              Message: fmt.Sprintf("Upgraded Vault to v40"),
+            }
+
+            if err := writeVaultFile(false); err != nil {
+              return err
             }
           }
 
-          vault.Audit[time.Now().UTC()] = &audit{
-            User: "system",
-            Address: "local",
-            Message: fmt.Sprintf("Upgraded Vault to v40"),
-          }
+          if vault.Version < 50 {
+            for u := range vault.Users {
+              if vault.Users[u].Profile == "userpass" {
+                vault.Users[u].Expires = vault.Users[u].Expiry
 
-          if err := writeVaultFile(false); err != nil {
-            return err
+                if len(vault.Users[u].Expires) == 0 {
+                  vault.Users[u].Expires = "never"
+                }
+              }
+            }
+
+            vault.Audit[time.Now().UTC()] = &audit{
+              User: "system",
+              Address: "local",
+              Message: fmt.Sprintf("Upgraded Vault to v50"),
+            }
+
+            if err := writeVaultFile(false); err != nil {
+              return err
+            }
           }
         }
       } else {
@@ -564,9 +608,6 @@ func apiHandler() http.HandlerFunc {
       } else {
         apiPostHandler(w, r)
       }
-    } else if r.Method == http.MethodPatch {
-      apiPatchHandler(w, r)
-
     } else if r.Method == http.MethodDelete {
       apiDeleteHandler(w, r)
 
@@ -583,7 +624,7 @@ func apiLoginHandler(w http.ResponseWriter, r *http.Request) {
   }
 
   if err := json.UnmarshalRead(r.Body, &request, json.RejectUnknownMembers(true)); err == nil {
-    if len(request.User) > 0 {
+    if len(strings.TrimSpace(request.User)) > 0 {
       var i int
 
       u := strings.ToLower(request.User)
@@ -903,6 +944,89 @@ func apiPostHandler(w http.ResponseWriter, r *http.Request) {
         } else {
           http.Error(w, "Insufficient Privileges", http.StatusForbidden)
         }
+      } else if m := regexp.MustCompile(`^/namespace/(` + rNamespace + `)/users$`).FindStringSubmatch(r.URL.Path); m != nil { // Assign/Remove Users to/from Namespace
+        ns := strings.ToLower(m[1])
+
+        if slices.Contains(vault.Users[ruser].Roles, "admin") {
+          if _, ok := vault.Namespaces[ns]; ok {
+            body := bytes.NewBuffer(nil)
+            if _, err := io.Copy(body, r.Body); err == nil {
+              var schema = `{
+                "minProperties": 1,
+                "unevaluatedProperties": false,
+                "patternProperties": {
+                  "^[a-z][a-z0-9_]*$": { "type": "string", "enum": ["rw", "ro", "none"] }
+                }
+              }`
+
+              if err := validate(schema, body.Bytes()); err == nil {
+                request := make(map[string]string)
+
+                if err := json.Unmarshal(body.Bytes(), &request); err == nil {
+                  for u := range request {
+                    if u == "root" {
+                      http.Error(w, "Permission Denied", http.StatusForbidden)
+                      return
+                    }
+                    if _, ok := vault.Users[u]; !ok {
+                      http.Error(w, "User Not Found", http.StatusBadRequest)
+                      return
+                    
+                    } else if _, ok := vault.Users[u].Namespaces[ns]; request[u] == "none" && !ok {
+                      http.Error(w, "User Not in Namespace", http.StatusBadRequest)
+                      return
+                    }
+                  }
+
+                  var cflag bool
+
+                  for u := range request {
+                    if request[u] == "none" {
+                      delete(vault.Users[u].Namespaces, ns)
+                      cflag = true
+
+                      vault.Audit[time.Now().UTC()] = &audit{
+                        User: ruser,
+                        Address: w.(*httpWriter).remoteHost,
+                        Message: fmt.Sprintf("Removed User '%s' from Namespace '%s'", u, ns),
+                      }
+                    } else {
+                      vault.Users[u].Namespaces[ns] = request[u]
+                      cflag = true
+
+                      vault.Audit[time.Now().UTC()] = &audit{
+                        User: ruser,
+                        Address: w.(*httpWriter).remoteHost,
+                        Message: fmt.Sprintf("Assigned User '%s' to Namespace '%s' as '%s'", u, ns, request[u]),
+                      }
+                    }
+                  }
+
+                  if cflag {
+                    if err := writeVaultFile(false); err == nil {
+                      w.WriteHeader(http.StatusNoContent)
+    
+                    } else {
+                      http.Error(w, err.Error(), http.StatusInternalServerError)
+                    }
+                  } else {
+                    http.Error(w, "No Changes Detected", http.StatusNotModified)
+                  }
+                } else {
+                  http.Error(w, err.Error(), http.StatusBadRequest)
+                }
+              } else {
+                http.Error(w, err.Error(), http.StatusBadRequest)
+              }
+            } else {
+              http.Error(w, err.Error(), http.StatusBadRequest)
+            }
+          } else {
+            http.Error(w, "Namespace Not Found", http.StatusNotFound)
+          }
+        } else {
+          http.Error(w, "Insufficient Privileges", http.StatusForbidden)
+        }
       } else if m := regexp.MustCompile(`^/profile/(` + rProfile + `)/ldap$`).FindStringSubmatch(r.URL.Path); m != nil { // Create LDAP User Profile
         p := strings.ToLower(m[1])
 
@@ -915,7 +1039,7 @@ func apiPostHandler(w http.ResponseWriter, r *http.Request) {
               }
 
               if err := json.UnmarshalRead(r.Body, &request, json.RejectUnknownMembers(true)); err == nil {
-                if (len(request.LdapServer) > 0) && (len(request.LdapDomain) > 0) {
+                if (len(strings.TrimSpace(request.LdapServer)) > 0) && (len(strings.TrimSpace(request.LdapDomain)) > 0) {
                   vault.Profiles[p] = &profile{
                     ProfileType: "ldap",
                     LdapServer: request.LdapServer,
@@ -949,72 +1073,62 @@ func apiPostHandler(w http.ResponseWriter, r *http.Request) {
         } else {
           http.Error(w, "Insufficient Privileges", http.StatusForbidden)
         }
-      /*
-      } else if m := regexp.MustCompile(`^/user/(` + rUser + `)/chage/([1-9][0-9]*)(hr|dy|wk|mh|yr)$`).FindStringSubmatch(r.URL.Path); m != nil { // Set Expiration for UserPass User
-        u := strings.ToLower(m[1])
+      } else if m := regexp.MustCompile(`^/profile/(` + rProfile + `)$`).FindStringSubmatch(r.URL.Path); m != nil { // Update User Profile
+        p := strings.ToLower(m[1])
 
         if slices.Contains(vault.Users[ruser].Roles, "admin") {
-          if _, ok := vault.Users[u]; ok {
-            if vault.Users[u].Profile == "userpass" {
-              d := fmt.Sprintf("%s%s", m[2], m[3])
-
-              if vault.Users[u].Expiry != d {
-                vault.Users[u].Expiry = d
-
-                vault.Audit[time.Now().UTC()] = &audit{
-                  User: ruser,
-                  Address: w.(*httpWriter).remoteHost,
-                  Message: fmt.Sprintf("Set Expiration for User '%s' to '%s'", u, d),
-                }
-
-                if err := writeVaultFile(false); err == nil {
-                  w.WriteHeader(http.StatusNoContent)
-
-                } else {
-                  http.Error(w, err.Error(), http.StatusInternalServerError)
-                }
-              } else {
-                http.Error(w, "User Not Modified", http.StatusNotModified)
-              }
-            } else {
-              http.Error(w, "Not UserPass User", http.StatusBadRequest)
-            }
-          } else {
-            http.Error(w, "User Not Found", http.StatusNotFound)
-          }
-        } else {
-          http.Error(w, "Insufficient Privileges", http.StatusForbidden)
-        }
-      } else if m := regexp.MustCompile(`^/user/(` + rUser + `)/expired$`).FindStringSubmatch(r.URL.Path); m != nil { // Force Password Change for UserPass User
-        u := strings.ToLower(m[1])
-
-        if slices.Contains(vault.Users[ruser].Roles, "admin") {
-          if ruser != u {
-            if _, ok := vault.Users[u]; ok {
-              if vault.Users[u].Profile == "userpass" {
-                if !vault.Users[u].LastChanged.IsZero() {
-                  vault.Users[u].LastChanged = time.Time{}
-
-                  vault.Audit[time.Now().UTC()] = &audit{
-                    User: ruser,
-                    Address: w.(*httpWriter).remoteHost,
-                    Message: fmt.Sprintf("Forced Password Change for User '%s'", u),
+          if p != "userpass" {
+            if _, ok := vault.Profiles[p]; ok {
+              if vault.Users[ruser].Profile != p {
+                if vault.Profiles[p].ProfileType == "ldap" {
+                  var request struct {
+                    LdapServer string `json:"ldap_server"`
+                    LdapDomain string `json:"ldap_domain"`
                   }
 
-                  if err := writeVaultFile(false); err == nil {
-                    w.WriteHeader(http.StatusNoContent)
+                  var cflag bool
 
+                  if err := json.UnmarshalRead(r.Body, &request, json.RejectUnknownMembers(true)); err == nil {
+                    if len(strings.TrimSpace(request.LdapServer)) > 0 {
+                      if vault.Profiles[p].LdapServer != request.LdapServer {
+                        vault.Profiles[p].LdapServer = request.LdapServer
+                        cflag = true
+                      }
+                    }
+                    if len(strings.TrimSpace(request.LdapDomain)) > 0 {
+                      if vault.Profiles[p].LdapDomain != request.LdapDomain {
+                        vault.Profiles[p].LdapDomain = request.LdapDomain
+                        cflag = true
+                      }
+                    }
+
+                    if cflag {
+                      vault.Audit[time.Now().UTC()] = &audit{
+                        User: ruser,
+                        Address: w.(*httpWriter).remoteHost,
+                        Message: fmt.Sprintf("Updated LDAP User Profile '%s'", p),
+                      }
+    
+                      if err := writeVaultFile(false); err == nil {
+                        w.WriteHeader(http.StatusNoContent)
+    
+                      } else {
+                        http.Error(w, err.Error(), http.StatusInternalServerError)
+                      }
+                    } else {
+                      http.Error(w, "User Profile Not Modified", http.StatusNotModified)
+                    }
                   } else {
-                    http.Error(w, err.Error(), http.StatusInternalServerError)
+                    http.Error(w, err.Error(), http.StatusBadRequest)
                   }
                 } else {
-                  http.Error(w, "User Not Modified", http.StatusNotModified)
+                  http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
                 }
               } else {
-                http.Error(w, "Not UserPass User", http.StatusBadRequest)
+                http.Error(w, "Permission Denied", http.StatusForbidden)
               }
             } else {
-              http.Error(w, "User Not Found", http.StatusNotFound)
+              http.Error(w, "User Profile Not Found", http.StatusNotFound)
             }
           } else {
             http.Error(w, "Permission Denied", http.StatusForbidden)
@@ -1022,140 +1136,110 @@ func apiPostHandler(w http.ResponseWriter, r *http.Request) {
         } else {
           http.Error(w, "Insufficient Privileges", http.StatusForbidden)
         }
-      } else if m := regexp.MustCompile(`^/user/(` + rUser + `)/disabled$`).FindStringSubmatch(r.URL.Path); m != nil { // Disable User
-        u := strings.ToLower(m[1])
-
-        if slices.Contains(vault.Users[ruser].Roles, "admin") {
-          if ruser != u {
-            if _, ok := vault.Users[u]; ok {
-              if !vault.Users[u].Disabled {
-                vault.Users[u].Disabled = true
-
-                vault.Audit[time.Now().UTC()] = &audit{
-                  User: ruser,
-                  Address: w.(*httpWriter).remoteHost,
-                  Message: fmt.Sprintf("Disabled User '%s'", u),
-                }
-
-                if err := writeVaultFile(false); err == nil {
-                  w.WriteHeader(http.StatusNoContent)
-
-                } else {
-                  http.Error(w, err.Error(), http.StatusInternalServerError)
-                }
-              } else {
-                http.Error(w, "User Not Modified", http.StatusNotModified)
-              }
-            } else {
-              http.Error(w, "User Not Found", http.StatusNotFound)
-            }
-          } else {
-            http.Error(w, "Permission Denied", http.StatusForbidden)
-          }
-        } else {
-          http.Error(w, "Insufficient Privileges", http.StatusForbidden)
-        }
-      } else if m := regexp.MustCompile(`^/user/(` + rUser + `)/roles/(admin|user)$`).FindStringSubmatch(r.URL.Path); m != nil { // Assign Role to User
-        u := strings.ToLower(m[1])
-        role := strings.ToLower(m[2])
-
-        if slices.Contains(vault.Users[ruser].Roles, "admin") {
-          if u != "root" && ruser != u {
-            if _, ok := vault.Users[u]; ok {
-              if !slices.Contains(vault.Users[u].Roles, role) {
-                vault.Users[u].Roles = append(vault.Users[u].Roles, role)
-
-                vault.Audit[time.Now().UTC()] = &audit{
-                  User: ruser,
-                  Address: w.(*httpWriter).remoteHost,
-                  Message: fmt.Sprintf("Assigned Role '%s' to User '%s'", role, u),
-                }
-
-                if err := writeVaultFile(false); err == nil {
-                  w.WriteHeader(http.StatusNoContent)
-
-                } else {
-                  http.Error(w, err.Error(), http.StatusInternalServerError)
-                }
-              } else {
-                http.Error(w, "User Not Modified", http.StatusNotModified)
-              }
-            } else {
-              http.Error(w, "User Not Found", http.StatusNotFound)
-            }
-          } else {
-            http.Error(w, "Permission Denied", http.StatusForbidden)
-          }
-        } else {
-          http.Error(w, "Insufficient Privileges", http.StatusForbidden)
-        }
-      } else if m := regexp.MustCompile(`^/user/(` + rUser + `)/namespaces/(` + rNamespace + `)/(r[ow])$`).FindStringSubmatch(r.URL.Path); m != nil { // Assign User to Namespace
-        u := strings.ToLower(m[1])
-        ns := strings.ToLower(m[2])
-
-        if slices.Contains(vault.Users[ruser].Roles, "admin") {
-          if u != "root" {
-            if _, ok := vault.Users[u]; ok {
-              if _, ok := vault.Namespaces[ns]; ok {
-                if p, ok := vault.Users[u].Namespaces[ns]; !ok || (p != m[3]) {
-                  vault.Users[u].Namespaces[ns] = m[3]
-
-                  vault.Audit[time.Now().UTC()] = &audit{
-                    User: ruser,
-                    Address: w.(*httpWriter).remoteHost,
-                    Message: fmt.Sprintf("Assigned User '%s' to Namespace '%s' as '%s'", u, ns, m[3]),
-                  }
-
-                  if err := writeVaultFile(false); err == nil {
-                    w.WriteHeader(http.StatusNoContent)
-
-                  } else {
-                    http.Error(w, err.Error(), http.StatusInternalServerError)
-                  }
-                } else {
-                  http.Error(w, "User Not Modified", http.StatusNotModified)
-                }
-              } else {
-                http.Error(w, "Namespace Not Found", http.StatusNotFound)
-              }
-            } else {
-              http.Error(w, "User Not Found", http.StatusNotFound)
-            }
-          } else {
-            http.Error(w, "Permission Denied", http.StatusForbidden)
-          }
-        } else {
-          http.Error(w, "Insufficient Privileges", http.StatusForbidden)
-        }
-      */
       } else if m := regexp.MustCompile(`^/user/(` + rUser + `)/(` + rProfile + `)$`).FindStringSubmatch(r.URL.Path); m != nil { // Create User
         u := strings.ToLower(m[1])
-        //p := strings.ToLower(m[2])
+        p := strings.ToLower(m[2])
 
         if slices.Contains(vault.Users[ruser].Roles, "admin") {
           if _, ok := vault.Users[u]; !ok {
             body := bytes.NewBuffer(nil)
             if _, err := io.Copy(body, r.Body); err == nil {
-              var schema = `{
-                "required": ["description", "roles", "password"],
-                "properties": {
-                  "description": { "type": "string", "pattern": "\\S+" },
-                  "roles": { "type": "array", "items": { "type": "string", "enum": ["admin", "user"] }, "minItems": 1 },
-                  "password": { "type": "string", "pattern": "\\S+", "minLength": 8 },
-                  "expires": { "type": "string", "pattern": "^[1-9][0-9]*(hr|dy|wk|mh|yr)$" },
-                  "expired": { "type": "boolean" }
-                },
-                "additionalProperties": false
-              }`
+              if p == "userpass" {
+                var schema = `{
+                  "unevaluatedProperties": false,
+                  "required": ["description", "roles", "password"],
+                  "properties": {
+                    "description": { "type": "string", "pattern": "\\S+" },
+                    "roles": { "type": "array", "items": { "type": "string", "enum": ["admin", "user"] }, "minItems": 1 },
+                    "password": { "type": "string", "pattern": "\\S+" },
+                    "expires": { "type": "string", "pattern": "^(?:[1-9][0-9]*(?:hr|dy|wk|mh|yr)|never)$" },
+                    "expired": { "const": true }
+                  }
+                }`
 
-              var s jsonschema.Schema
-              if err := json.Unmarshal([]byte(schema), &s); err == nil {
-                if rs, err := s.Resolve(&jsonschema.ResolveOptions{}); err == nil {
-                  tmap := make(map[string]any)
-                  if err := json.Unmarshal(body.Bytes(), &tmap); err == nil {
-                    if err = rs.Validate(&tmap); err == nil {
-                      fmt.Fprintf(os.Stdout, "Validated\n")
+                if err := validate(schema, body.Bytes()); err == nil {
+                  var request struct {
+                    Description string `json:"description"`
+                    Roles []string `json:"roles"`
+                    Password string `json:"password"`
+                    Expires string `json:"expires"`
+                    Expired bool `json:"expired"`
+                  }
 
+                  if err := json.Unmarshal(body.Bytes(), &request); err == nil {
+                    if h, err := getPasswordHash(request.Password); err == nil {
+                      vault.Users[u] = &user{
+                        Roles: request.Roles,
+                        Description: request.Description,
+                        Password: h,
+                        Expires: request.Expires,
+                        LastChanged: ternary(request.Expired, time.Time{}, time.Now().UTC()),
+                        Namespaces: make(map[string]string),
+                        Profile: p,
+                      }
+
+                      if len(request.Expires) == 0 {
+                        vault.Users[u].Expires = "never"
+                      }
+
+                      vault.Audit[time.Now().UTC()] = &audit{
+                        User: ruser,
+                        Address: w.(*httpWriter).remoteHost,
+                        Message: fmt.Sprintf("Created UserPass User '%s'", u),
+                      }
+
+                      if err := writeVaultFile(false); err == nil {
+                       w.WriteHeader(http.StatusCreated)
+
+                      } else {
+                        http.Error(w, err.Error(), http.StatusInternalServerError)
+                      }
+                    } else {
+                      http.Error(w, err.Error(), http.StatusInternalServerError)
+                    }
+                  } else {
+                    http.Error(w, err.Error(), http.StatusBadRequest)
+                  }
+                } else {
+                  http.Error(w, err.Error(), http.StatusBadRequest)
+                }
+              } else if _, ok := vault.Profiles[p]; ok {
+                if vault.Profiles[p].ProfileType == "ldap" {
+                  var schema = `{
+                    "unevaluatedProperties": false,
+                    "required": ["description", "roles"],
+                    "properties": {
+                      "description": { "type": "string", "pattern": "\\S+" },
+                      "roles": { "type": "array", "items": { "type": "string", "enum": ["admin", "user"] }, "minItems": 1 }
+                    }
+                  }`
+  
+                  if err := validate(schema, body.Bytes()); err == nil {
+                    var request struct {
+                      Description string `json:"description"`
+                      Roles []string `json:"roles"`
+                    }
+
+                    if err := json.Unmarshal(body.Bytes(), &request); err == nil {
+                      vault.Users[u] = &user{
+                        Roles: request.Roles,
+                        Description: request.Description,
+                        Namespaces: make(map[string]string),
+                        Profile: p,
+                      }
+
+                      vault.Audit[time.Now().UTC()] = &audit{
+                        User: ruser,
+                        Address: w.(*httpWriter).remoteHost,
+                        Message: fmt.Sprintf("Created LDAP User '%s' with Profile: '%s'", u, p),
+                      }
+
+                      if err := writeVaultFile(false); err == nil {
+                       w.WriteHeader(http.StatusCreated)
+
+                      } else {
+                        http.Error(w, err.Error(), http.StatusInternalServerError)
+                      }
                     } else {
                       http.Error(w, err.Error(), http.StatusBadRequest)
                     }
@@ -1163,190 +1247,201 @@ func apiPostHandler(w http.ResponseWriter, r *http.Request) {
                     http.Error(w, err.Error(), http.StatusBadRequest)
                   }
                 } else {
-                  http.Error(w, err.Error(), http.StatusInternalServerError)
+                  http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
                 }
               } else {
-                http.Error(w, err.Error(), http.StatusInternalServerError)
+                http.Error(w, "User Profile Not Found", http.StatusNotFound)
               }
             } else {
               http.Error(w, err.Error(), http.StatusBadRequest)
             }
-
-
-            /*
-            if p == "userpass" {
-              var request struct {
-                Description string `json:"description"`
-                Roles []string `json:"roles"`
-                Password string `json:"password"`
-                Expires string `json:"expires,omitempty"`
-                Expired bool `json:"expired,omitzero"`
-              }
-
-              if err := json.UnmarshalRead(r.Body, &request, json.RejectUnknownMembers(true)); err == nil {
-
-
-                    b, _ := json.Marshal(&request)
-                    fmt.Fprintf(os.Stdout, "%s\n", b)
-                    t := make(map[string]any)
-                    json.Unmarshal(b, &t)
-
-                    if err = rs.Validate(&t); err == nil {
-                      fmt.Fprintf(os.Stdout, "Validated\n")
-
-                    } else {
-                      fmt.Fprintf(os.Stdout, "Error 1\n")
-                      http.Error(w, err.Error(), http.StatusBadRequest)
-                    }
-                  } else {
-                    http.Error(w, err.Error(), http.StatusInternalServerError)
-                  }
-                } else {
-                  http.Error(w, err.Error(), http.StatusInternalServerError)
-                }
-              } else {
-                fmt.Fprintf(os.Stdout, "Error 2\n")
-                http.Error(w, err.Error(), http.StatusBadRequest)
-              }
-            } else if _, ok := vault.Profiles[p]; ok {
-              // TODO
-  
-            } else {
-              http.Error(w, "User Profile Not Found", http.StatusNotFound)
-            }
-            */
           } else {
             http.Error(w, "User Already Exists", http.StatusConflict)
           }
         } else {
           http.Error(w, "Insufficient Privileges", http.StatusForbidden)
         }
-      /*
-      } else if m := regexp.MustCompile(`^/user/(` + rUser + `)/(` + rProfile + `)$`).FindStringSubmatch(r.URL.Path); m != nil { // Create or Update User
+      } else if m := regexp.MustCompile(`^/user/(` + rUser + `)$`).FindStringSubmatch(r.URL.Path); m != nil { // Update User
         u := strings.ToLower(m[1])
-        p := strings.ToLower(m[2])
 
         if slices.Contains(vault.Users[ruser].Roles, "admin") {
-          if _, ok := vault.Profiles[p]; ok || p == "userpass" {
-            var cflag int
-            v, exists := vault.Users[u]
+          if ruser != u {
+            if _, ok := vault.Users[u]; ok {
+              body := bytes.NewBuffer(nil)
+              if _, err := io.Copy(body, r.Body); err == nil {
+                if p := vault.Users[u].Profile; p == "userpass" {
+                  var schema = `{
+                    "unevaluatedProperties": false,
+                    "properties": {
+                      "description": { "type": "string", "pattern": "\\S+" },
+                      "roles": { "type": "array", "items": { "type": "string", "enum": ["admin", "user"] }, "minItems": 1 },
+                      "password": { "type": "string", "pattern": "\\S+" },
+                      "expires": { "type": "string", "pattern": "^(?:[1-9][0-9]*(?:hr|dy|wk|mh|yr)|never)$" },
+                      "disabled": { "type": "boolean" }
+                      "expired": { "const": true }
+                    }
+                  }`
 
-            if exists && p != v.Profile {
-              http.Error(w, "User Profile Mismatch", http.StatusBadRequest)
-              return
-            }
+                  if err := validate(schema, body.Bytes()); err == nil {
+                    var request struct {
+                      Description string `json:"description"`
+                      Roles []string `json:"roles"`
+                      Password string `json:"password"`
+                      Expires string `json:"expires"`
+                      Disabled bool `json:"disabled"`
+                      Expired bool `json:"expired"`
+                    }
 
-            if p == "userpass" {
-              var request struct {
-                Description string `json:"description"`
-                Password string `json:"password"`
-              }
+                    var cflag bool
 
-              if err := json.UnmarshalRead(r.Body, &request, json.RejectUnknownMembers(true)); err == nil {
-                if !exists && (len(request.Password) > 0) && (len(request.Description) > 0) {
-                  if ok, err := isPasswordValid(request.Password, ""); ok {
-                    if h, err := getPasswordHash(request.Password); err == nil {
-                      vault.Users[u] = &user{
-                        Roles: []string{"user"},
-                        Description: request.Description,
-                        Password: h,
-                        LastChanged: time.Now().UTC(),
-                        Namespaces: make(map[string]string),
-                        Profile: p,
+                    if err := json.Unmarshal(body.Bytes(), &request); err == nil {
+                      if request.Description != vault.Users[u].Description {
+                        vault.Users[u].Description = request.Description
+                        cflag = true
                       }
 
-                      cflag = 1
+                      if !slices.Equal(request.Roles, vault.Users[u].Roles) {
+                        vault.Users[u].Roles = request.Roles
+                        cflag = true
+                      }
 
+                      if len(request.Password) > 0 {
+                        if h, err := getPasswordHash(request.Password); err == nil {
+                          vault.Users[u].Password = h
+                          cflag = true
+
+                        } else {
+                          http.Error(w, err.Error(), http.StatusInternalServerError)
+                          return
+                        }
+                      }
+
+                      if request.Expires != vault.Users[u].Expires {
+                        vault.Users[u].Expires = request.Expires
+                        cflag = true
+                      }
+
+                      if request.Expired {
+                        vault.Users[u].LastChanged = time.Time{}
+                        cflag = true
+                      }
+
+                      if request.Disabled != vault.Users[u].Disabled {
+                        vault.Users[u].Disabled = request.Disabled
+                        cflag = true
+                      }
+
+                      if cflag {
+                        vault.Audit[time.Now().UTC()] = &audit{
+                          User: ruser,
+                          Address: w.(*httpWriter).remoteHost,
+                          Message: fmt.Sprintf("Updated UserPass User '%s'", u),
+                        }
+
+                        if err := writeVaultFile(false); err == nil {
+                          w.WriteHeader(http.StatusNoContent)
+
+                        } else {
+                          http.Error(w, err.Error(), http.StatusInternalServerError)
+                        }
+                      } else {
+                        http.Error(w, "User Not Modified", http.StatusNotModified)
+                      }
                     } else {
-                      http.Error(w, err.Error(), http.StatusInternalServerError)
-                      return
+                      http.Error(w, err.Error(), http.StatusBadRequest)
                     }
                   } else {
                     http.Error(w, err.Error(), http.StatusBadRequest)
-                    return
                   }
-                } else if exists {
-                  if len(request.Description) > 0 {
-                    if vault.Users[u].Description != request.Description {
-                      vault.Users[u].Description = request.Description
-                      cflag = 2
+                } else if vault.Profiles[p].ProfileType == "ldap" {
+                  var schema = `{
+                    "unevaluatedProperties": false,
+                    "properties": {
+                      "description": { "type": "string", "pattern": "\\S+" },
+                      "profile": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+                      "roles": { "type": "array", "items": { "type": "string", "enum": ["admin", "user"] }, "minItems": 1 },
+                      "disabled": { "type": "boolean" }
                     }
-                  }
-                  if len(request.Password) > 0 {
-                    if !verifyPassword(request.Password, vault.Users[u].Password) {
-                      if h, err := getPasswordHash(request.Password); err == nil {
-                        vault.Users[u].Password = h
-                        vault.Users[u].LastChanged = time.Now().UTC()
-                        cflag = 2
+                  }`
 
-                      } else {
-                        http.Error(w, err.Error(), http.StatusInternalServerError)
-                        return
+                  if err := validate(schema, body.Bytes()); err == nil {
+                    var request struct {
+                      Description string `json:"description"`
+                      Roles []string `json:"roles"`
+                      Profile string `json:"profile"`
+                      Disabled bool `json:"disabled"`
+                    }
+
+                    var cflag bool
+
+                    if err := json.Unmarshal(body.Bytes(), &request); err == nil {
+                      if request.Description != vault.Users[u].Description {
+                        vault.Users[u].Description = request.Description
+                        cflag = true
                       }
+
+                      if !slices.Equal(request.Roles, vault.Users[u].Roles) {
+                        vault.Users[u].Roles = request.Roles
+                        cflag = true
+                      }
+
+                      if request.Profile != vault.Users[u].Profile {
+                        if _, ok := vault.Profiles[request.Profile]; ok {
+                          if vault.Profiles[request.Profile].ProfileType == vault.Profiles[vault.Users[u].Profile].ProfileType {
+                            vault.Users[u].Profile = request.Profile
+                            cflag = true
+
+                          } else {
+                            http.Error(w, "User Profile Mismatch", http.StatusBadRequest)
+                          }
+                        } else {
+                          http.Error(w, "User Profile Not Found", http.StatusNotFound)
+                          return
+                        }
+                      }
+
+                      if request.Disabled != vault.Users[u].Disabled {
+                        vault.Users[u].Disabled = request.Disabled
+                        cflag = true
+                      }
+
+                      if cflag {
+                        vault.Audit[time.Now().UTC()] = &audit{
+                          User: ruser,
+                          Address: w.(*httpWriter).remoteHost,
+                          Message: fmt.Sprintf("Updated LDAP User '%s' with Profile: '%s'", u, vault.Users[u].Profile),
+                        }
+
+                        if err := writeVaultFile(false); err == nil {
+                          w.WriteHeader(http.StatusNoContent)
+
+                        } else {
+                          http.Error(w, err.Error(), http.StatusInternalServerError)
+                        }
+                      } else {
+                        http.Error(w, "User Not Modified", http.StatusNotModified)
+                      }
+                    } else {
+                      http.Error(w, err.Error(), http.StatusBadRequest)
                     }
+                  } else {
+                    http.Error(w, err.Error(), http.StatusBadRequest)
                   }
                 } else {
-                  http.Error(w, http.StatusText(http.StatusBadRequest), http.StatusBadRequest)
-                  return
+                  http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
                 }
               } else {
                 http.Error(w, err.Error(), http.StatusBadRequest)
-              }
-            } else if vault.Profiles[p].ProfileType == "ldap" {
-              var request struct {
-                Description string `json:"description"`
-              }
-
-              if err := json.UnmarshalRead(r.Body, &request, json.RejectUnknownMembers(true)); err == nil {
-                if !exists && len(request.Description) > 0 {
-                  vault.Users[u] = &user{
-                    Roles: []string{"user"},
-                    Description: request.Description,
-                    Namespaces: make(map[string]string),
-                    Profile: p,
-                  }
-
-                  cflag = 1
-
-                } else if exists {
-                  if len(request.Description) > 0 {
-                    if vault.Users[u].Description != request.Description {
-                      vault.Users[u].Description = request.Description
-                      cflag = 2
-                    }
-                  }
-                } else {
-                  http.Error(w, http.StatusText(http.StatusBadRequest), http.StatusBadRequest)
-                  return
-                }
-              } else {
-                http.Error(w, err.Error(), http.StatusBadRequest)
-              }
-            }
-
-            if cflag > 0 {
-              vault.Audit[time.Now().UTC()] = &audit{
-                User: ruser,
-                Address: w.(*httpWriter).remoteHost,
-                Message: fmt.Sprintf("%s User '%s' with Profile: '%s'", ternary(cflag == 1, "Created", "Updated"), u, p),
-              }
-
-              if err := writeVaultFile(false); err == nil {
-                w.WriteHeader(ternary(cflag == 1, http.StatusCreated, http.StatusNoContent))
-
-              } else {
-                http.Error(w, err.Error(), http.StatusInternalServerError)
               }
             } else {
-              http.Error(w, "User Not Modified", http.StatusNotModified)
+              http.Error(w, "User Not Found", http.StatusNotFound)
             }
           } else {
-            http.Error(w, "User Profile Not Found", http.StatusNotFound)
+            http.Error(w, "Permission Denied", http.StatusForbidden)
           }
         } else {
           http.Error(w, "Insufficient Privileges", http.StatusForbidden)
         }
-      */
       } else if m := regexp.MustCompile(`^/data/(` + rNamespace + `)/(` + rVariable + `)$`).FindStringSubmatch(r.URL.Path); m != nil { // Create/Update Namespace Variable
         ns := strings.ToLower(m[1])
         k := strings.ToLower(m[2])
@@ -1400,89 +1495,6 @@ func apiPostHandler(w http.ResponseWriter, r *http.Request) {
         } else {
           http.Error(w, "Insufficient Privileges", http.StatusForbidden)
         }
-      } else {
-        http.Error(w, http.StatusText(http.StatusNotFound), http.StatusNotFound)
-      }
-    } else {
-      http.Error(w, "User Password Expired - Password Change Required", http.StatusTeapot)
-    }
-  } else {
-    http.Error(w, "Not Logged In", http.StatusUnauthorized)
-  }
-}
-
-func apiPatchHandler(w http.ResponseWriter, r *http.Request) {
-  vaultMutex.Lock()
-  defer vaultMutex.Unlock()
-
-  if ruser, ok, expired := isAuthenticated(w, r, true); ok {
-    if !expired {
-      if m := regexp.MustCompile(`^/profile/(` + rProfile + `)$`).FindStringSubmatch(r.URL.Path); m != nil { // Update User Profile
-        p := strings.ToLower(m[1])
-
-        if slices.Contains(vault.Users[ruser].Roles, "admin") {
-          if p != "userpass" {
-            if _, ok := vault.Profiles[p]; ok {
-              if vault.Users[ruser].Profile != p {
-                if vault.Profiles[p].ProfileType == "ldap" {
-                  var request struct {
-                    LdapServer string `json:"ldap_server"`
-                    LdapDomain string `json:"ldap_domain"`
-                  }
-
-                  var cflag bool
-
-                  if err := json.UnmarshalRead(r.Body, &request, json.RejectUnknownMembers(true)); err == nil {
-                    if len(request.LdapServer) > 0 {
-                      if vault.Profiles[p].LdapServer != request.LdapServer {
-                        vault.Profiles[p].LdapServer = request.LdapServer
-                        cflag = true
-                      }
-                    }
-                    if len(request.LdapDomain) > 0 {
-                      if vault.Profiles[p].LdapDomain != request.LdapDomain {
-                        vault.Profiles[p].LdapDomain = request.LdapDomain
-                        cflag = true
-                      }
-                    }
-
-                    if cflag {
-                      vault.Audit[time.Now().UTC()] = &audit{
-                        User: ruser,
-                        Address: w.(*httpWriter).remoteHost,
-                        Message: fmt.Sprintf("Updated LDAP User Profile '%s'", p),
-                      }
-    
-                      if err := writeVaultFile(false); err == nil {
-                        w.WriteHeader(http.StatusNoContent)
-    
-                      } else {
-                        http.Error(w, err.Error(), http.StatusInternalServerError)
-                      }
-                    } else {
-                      http.Error(w, "User Profile Not Modified", http.StatusNotModified)
-                    }
-                  } else {
-                    http.Error(w, err.Error(), http.StatusBadRequest)
-                  }
-                } else {
-                  http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
-                }
-              } else {
-                http.Error(w, "Permission Denied", http.StatusForbidden)
-              }
-            } else {
-              http.Error(w, "User Profile Not Found", http.StatusNotFound)
-            }
-          } else {
-            http.Error(w, "Permission Denied", http.StatusForbidden)
-          }
-        } else {
-          http.Error(w, "Insufficient Privileges", http.StatusForbidden)
-        }
-      } else if m := regexp.MustCompile(`^/user/(` + rUser + `)$`).FindStringSubmatch(r.URL.Path); m != nil { // Update User
-        // TODO
-
       } else {
         http.Error(w, http.StatusText(http.StatusNotFound), http.StatusNotFound)
       }
@@ -1598,148 +1610,6 @@ func apiDeleteHandler(w http.ResponseWriter, r *http.Request) {
         } else {
           http.Error(w, "Insufficient Privileges", http.StatusForbidden)
         }
-      /*
-      } else if m := regexp.MustCompile(`^/user/(` + rUser + `)/chage$`).FindStringSubmatch(r.URL.Path); m != nil { // Clear Expiration for UserPass User
-        u := strings.ToLower(m[1])
-
-        if slices.Contains(vault.Users[ruser].Roles, "admin") {
-          if _, ok := vault.Users[u]; ok {
-            if vault.Users[u].Profile == "userpass" {
-              if len(vault.Users[u].Expiry) > 0 {
-                vault.Users[u].Expiry = ""
-
-                vault.Audit[time.Now().UTC()] = &audit{
-                  User: ruser,
-                  Address: w.(*httpWriter).remoteHost,
-                  Message: fmt.Sprintf("Cleared Expiration for User '%s'", u),
-                }
-
-                if err := writeVaultFile(false); err == nil {
-                  w.WriteHeader(http.StatusNoContent)
-
-                } else {
-                  http.Error(w, err.Error(), http.StatusInternalServerError)
-                }
-              } else {
-                http.Error(w, "User Not Modified", http.StatusNotModified)
-              }
-            } else {
-              http.Error(w, "Not UserPass User", http.StatusBadRequest)
-            }
-          } else {
-            http.Error(w, "User Not Found", http.StatusNotFound)
-          }
-        } else {
-          http.Error(w, "Insufficient Privileges", http.StatusForbidden)
-        }
-      } else if m := regexp.MustCompile(`^/user/(` + rUser + `)/disabled$`).FindStringSubmatch(r.URL.Path); m != nil { // Enable User
-        u := strings.ToLower(m[1])
-
-        if slices.Contains(vault.Users[ruser].Roles, "admin") {
-          if ruser != u {
-            if _, ok := vault.Users[u]; ok {
-              if vault.Users[u].Disabled {
-                vault.Users[u].Disabled = false
-
-                vault.Audit[time.Now().UTC()] = &audit{
-                  User: ruser,
-                  Address: w.(*httpWriter).remoteHost,
-                  Message: fmt.Sprintf("Enabled User '%s'", u),
-                }
-
-                if err := writeVaultFile(false); err == nil {
-                  w.WriteHeader(http.StatusNoContent)
-
-                } else {
-                  http.Error(w, err.Error(), http.StatusInternalServerError)
-                }
-              } else {
-                http.Error(w, "User Not Modified", http.StatusNotModified)
-              }
-            } else {
-              http.Error(w, "User Not Found", http.StatusNotFound)
-            }
-          } else {
-            http.Error(w, "Permission Denied", http.StatusForbidden)
-          }
-        } else {
-          http.Error(w, "Insufficient Privileges", http.StatusForbidden)
-        }
-      } else if m := regexp.MustCompile(`^/user/(` + rUser +`)/roles/(admin|user)$`).FindStringSubmatch(r.URL.Path); m != nil { // Remove Role from User
-        u := strings.ToLower(m[1])
-        role := strings.ToLower(m[2])
-
-        if slices.Contains(vault.Users[ruser].Roles, "admin") {
-          if u != "root" && ruser != u {
-            if _, ok := vault.Users[u]; ok {
-              if slices.Contains(vault.Users[u].Roles, role) {
-                if len(vault.Users[u].Roles) > 1 {
-                  vault.Users[u].Roles = slices.DeleteFunc(vault.Users[u].Roles, func(s string) bool {
-                    return s == role
-                  })
-
-                  vault.Audit[time.Now().UTC()] = &audit{
-                    User: ruser,
-                    Address: w.(*httpWriter).remoteHost,
-                    Message: fmt.Sprintf("Removed Role '%s' from User '%s'", role, u),
-                  }
-
-                  if err := writeVaultFile(false); err == nil {
-                    w.WriteHeader(http.StatusNoContent)
-
-                  } else {
-                    http.Error(w, err.Error(), http.StatusInternalServerError)
-                  }
-                } else {
-                  http.Error(w, "Not Enough Roles Left", http.StatusBadRequest)
-                }
-              } else {
-                http.Error(w, "Role Not Found", http.StatusNotFound)
-              }
-            } else {
-              http.Error(w, "User Not Found", http.StatusNotFound)
-            }
-          } else {
-            http.Error(w, "Permission Denied", http.StatusForbidden)
-          }
-        } else {
-          http.Error(w, "Insufficient Privileges", http.StatusForbidden)
-        }
-      } else if m := regexp.MustCompile(`^/user/(` + rUser + `)/namespaces/([\w:-]+)$`).FindStringSubmatch(r.URL.Path); m != nil { // Remove User from Namespace
-        u := strings.ToLower(m[1])
-        ns := strings.ToLower(m[2])
-
-        if slices.Contains(vault.Users[ruser].Roles, "admin") {
-          if u != "root" {
-            if _, ok := vault.Users[u]; ok {
-              if _, ok := vault.Namespaces[ns]; ok {
-                delete(vault.Users[u].Namespaces, ns)
-
-                vault.Audit[time.Now().UTC()] = &audit{
-                  User: ruser,
-                  Address: w.(*httpWriter).remoteHost,
-                  Message: fmt.Sprintf("Removed User '%s' from Namespace '%s'", u, ns),
-                }
-
-                if err := writeVaultFile(false); err == nil {
-                  w.WriteHeader(http.StatusNoContent)
-
-                } else {
-                  http.Error(w, err.Error(), http.StatusInternalServerError)
-                }
-              } else {
-                http.Error(w, "Namespace Not Found", http.StatusNotFound)
-              }
-            } else {
-              http.Error(w, "User Not Found", http.StatusNotFound)
-            }
-          } else {
-            http.Error(w, "Permission Denied", http.StatusForbidden)
-          }
-        } else {
-          http.Error(w, "Insufficient Privileges", http.StatusForbidden)
-        }
-      */
       } else if m := regexp.MustCompile(`^/data/(` + rNamespace + `)/(` + rVariable + `)$`).FindStringSubmatch(r.URL.Path); m != nil { // Delete Namespace Variable
         ns := strings.ToLower(m[1])
         k := strings.ToLower(m[2])
