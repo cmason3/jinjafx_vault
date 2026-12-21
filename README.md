@@ -73,7 +73,7 @@ Once you have initialised a new vault and are serving it over HTTP or HTTPS, you
 
 #### Login as "root"
 
-```
+```bash
 export TOKEN=$(curl -sS -X POST \
   -d '{ "user": "root", "password": "<password>" }' \
   https://localhost:8443/v1/login | jq -r '.token')
@@ -83,7 +83,7 @@ This will result in a JSON response with a token that can be used for subsequent
 
 #### Create UserPass User "user1"
 
-```
+```bash
 curl -sS -X POST -H "X-Vault-Token: $TOKEN" \
   -d '{ "description": "<description>", "password": "<password>" }' \
   https://localhost:8443/v1/user/user1/userpass
@@ -91,14 +91,14 @@ curl -sS -X POST -H "X-Vault-Token: $TOKEN" \
 
 #### Create Namespace "default"
 
-```
+```bash
 curl -sS -X POST -H "X-Vault-Token: $TOKEN" \
   https://localhost:8443/v1/namespace/default
 ```
 
 #### Assign User "user1" to Namespace "default" with Read/Write Permissions
 
-```
+```bash
 curl -sS -X POST -H "X-Vault-Token: $TOKEN" \
   -d '{ "user1": "rw" }' \
   https://localhost:8443/v1/namespace/default/users
@@ -116,7 +116,7 @@ export TOKEN=$(curl -sS -X POST \
 
 #### Create Variable "var1" to Namespace "default"
 
-```
+```bash
 curl -sS -X POST -H "X-Vault-Token: $TOKEN" \
   -d '{ "data": "value" }' \
   https://localhost:8443/v1/data/default/var1
@@ -124,7 +124,7 @@ curl -sS -X POST -H "X-Vault-Token: $TOKEN" \
 
 #### Get Variable "var1" from Namespace "default"
 
-```
+```bash
 curl -sS -X GET -H "X-Vault-Token: $TOKEN" \
   https://localhost:8443/v1/data/default/var1
 ```
@@ -135,13 +135,13 @@ There is also a JinjaFx Vault Ansible role that provides a similar `jinjafx_vaul
 
 ### REST API Methods
 
-**Login to Vault** `POST /v1/login`
+:blue_square: **Login to Vault** `POST /v1/login`
 
-**Required Roles**
+**Required Roles:**
 - Admin
 - User
 
-**Request Body**
+**Request Body:**
 
 ```json
 {
@@ -150,20 +150,20 @@ There is also a JinjaFx Vault Ansible role that provides a similar `jinjafx_vaul
 }
 ```
 
-**Response Codes**
+**Response Codes:**
 | Code | Response |
 | :-: | :-- |
 | 200 | TBC |
 
 <hr>
 
-**Logout from Vault** `POST /v1/logout`
+:blue_square: **Logout from Vault** `POST /v1/logout`
 
-**Required Roles**
+**Required Roles:**
 - Admin
 - User
 
-**Response Codes**
+**Response Codes:**
 | Code | Response |
 | :-: | :-- |
 | 200 | TBC |
