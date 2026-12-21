@@ -115,12 +115,9 @@ There is also a JinjaFx Vault Ansible role that provides a similar `jinjafx_vaul
 
 ### REST API Methods
 
-> [!CAUTION]
-> The REST API isn't considered stable - there might be changes to the following methods as additional functionality is added.
-
 | Description | Method | URL | Request Body | Required Roles |
-| :-- | :-: | :-- | :-- | :-: |
-| Login to Vault | `POST` | `/v1/login` | `{<br />  "xx": "xxx"<br />}` | - Admin<br />- User | 
+| :-- | :-: | :-- | :-- | :-- |
+| Login to Vault | `POST` | `/v1/login` | {<br />  "xx": "xxx"<br />} | - Admin<br />- User | 
 
 
 
