@@ -79,7 +79,7 @@ This will result in a JSON response with a token that can be used for subsequent
 
 #### Create UserPass User "user1"
 ```
-curl -sS -X POST -H "X-Vault-Token: $TOKEN" -d '{ "password": "<password>" }' https://localhost:8443/v1/user/user1/userpass
+curl -sS -X POST -H "X-Vault-Token: $TOKEN" -d '{ "description": "<description>", "password": "<password>" }' https://localhost:8443/v1/user/user1/userpass
 ```
 
 #### Create Namespace "default"
@@ -89,7 +89,7 @@ curl -sS -X POST -H "X-Vault-Token: $TOKEN" https://localhost:8443/v1/namespace/
 
 #### Assign User "user1" to Namespace "default" with Read/Write Permissions
 ```
-curl -sS -X POST -H "X-Vault-Token: $TOKEN" https://localhost:8443/v1/user/user1/namespaces/default/rw
+curl -sS -X POST -H "X-Vault-Token: $TOKEN" -d '{ "user1": "rw" }' https://localhost:8443/v1/namespace/default/users
 ```
 
 The new "user1" account can now be used to add variable "var1" to the "default" namespace and then retrieve it.
@@ -116,7 +116,23 @@ There is also a JinjaFx Vault Ansible role that provides a similar `jinjafx_vaul
 ### REST API Methods
 
 > [!CAUTION]
-> The REST API isn't currently considered stable - there still might be changes to the following methods as additional functionality is added.
+> The REST API isn't considered stable - there might be changes to the following methods as additional functionality is added.
+
+| Description | Method | URL | Request Body | Required Roles |
+| :-- | :-: | :-- | :-- | :-: |
+| Login to Vault | POST | /v1/login | {<br />} | Any | 
+
+
+
+
+
+
+
+
+
+
+
+
 
 <details>
  <summary><b>Get Audit Log</b><br />&nbsp;&nbsp;&nbsp;&nbsp;<code>GET</code> <code><b>/v1/audit</b></code></summary>
