@@ -7,7 +7,7 @@ JinjaFx Vault uses the concept of namespaces, which contain variables that can h
 ### Usage
 
 ```
-./jinjafx_vault <action> [options]
+jinjafx_vault <action> [options]
 
 Actions:
   -i[nit] <jinjafx.vault>       Initialise New Vault
@@ -37,7 +37,7 @@ Environment Variables:
 The following commands will install JinjaFx Vault as a system service listening on `https://localhost:8443`.
 
 ```
-./jinjafx_vault -init <jinjafx.vault>
+jinjafx_vault -init <jinjafx.vault>
 ```
 
 ```
