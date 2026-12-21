@@ -153,10 +153,22 @@ There is also a JinjaFx Vault Ansible role that provides a similar `jinjafx_vaul
 **Response Codes**
 | Code | Response |
 | :-: | :-- |
-| 200 | OK |
-| 401 | Not Logged In |
-| 403 | Insufficient Privileges |
+| 200 | TBC |
 
+<hr>
+
+**Logout from Vault** `POST /v1/logout`
+
+**Required Roles**
+- Admin
+- User
+
+**Response Codes**
+| Code | Response |
+| :-: | :-- |
+| 200 | TBC |
+
+<hr>
 
 
 <!--
