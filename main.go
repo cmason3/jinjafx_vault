@@ -733,7 +733,7 @@ func apiLogoutHandler(w http.ResponseWriter, r *http.Request) {
     defer authMutex.Unlock()
 
     delete(authTokens, r.Header.Get("X-Vault-Token"))
-    w.WriteHeader(http.StatusNoContent)
+    w.WriteHeader(http.StatusOK)
 
   } else {
     http.Error(w, "Not Logged In", http.StatusUnauthorized)
@@ -889,7 +889,7 @@ func apiPostHandler(w http.ResponseWriter, r *http.Request) {
                 }
 
                 if err := writeVaultFile(false); err == nil {
-                  w.WriteHeader(http.StatusNoContent)
+                  w.WriteHeader(http.StatusOK)
 
                 } else {
                   http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -924,7 +924,7 @@ func apiPostHandler(w http.ResponseWriter, r *http.Request) {
             }
 
             if err := writeVaultFile(false); err == nil {
-              w.WriteHeader(http.StatusCreated)
+              w.WriteHeader(http.StatusOK)
 
             } else {
               http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -995,7 +995,7 @@ func apiPostHandler(w http.ResponseWriter, r *http.Request) {
 
                   if cflag {
                     if err := writeVaultFile(false); err == nil {
-                      w.WriteHeader(http.StatusNoContent)
+                      w.WriteHeader(http.StatusOK)
     
                     } else {
                       http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -1044,7 +1044,7 @@ func apiPostHandler(w http.ResponseWriter, r *http.Request) {
                   }
 
                   if err := writeVaultFile(false); err == nil {
-                    w.WriteHeader(http.StatusCreated)
+                    w.WriteHeader(http.StatusOK)
 
                   } else {
                     http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -1101,7 +1101,7 @@ func apiPostHandler(w http.ResponseWriter, r *http.Request) {
                       }
     
                       if err := writeVaultFile(false); err == nil {
-                        w.WriteHeader(http.StatusNoContent)
+                        w.WriteHeader(http.StatusOK)
     
                       } else {
                         http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -1180,7 +1180,7 @@ func apiPostHandler(w http.ResponseWriter, r *http.Request) {
                       }
 
                       if err := writeVaultFile(false); err == nil {
-                       w.WriteHeader(http.StatusCreated)
+                       w.WriteHeader(http.StatusOK)
 
                       } else {
                         http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -1226,7 +1226,7 @@ func apiPostHandler(w http.ResponseWriter, r *http.Request) {
                       }
 
                       if err := writeVaultFile(false); err == nil {
-                       w.WriteHeader(http.StatusCreated)
+                       w.WriteHeader(http.StatusOK)
 
                       } else {
                         http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -1337,7 +1337,7 @@ func apiPostHandler(w http.ResponseWriter, r *http.Request) {
                         }
 
                         if err := writeVaultFile(false); err == nil {
-                          w.WriteHeader(http.StatusNoContent)
+                          w.WriteHeader(http.StatusOK)
 
                         } else {
                           http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -1417,7 +1417,7 @@ func apiPostHandler(w http.ResponseWriter, r *http.Request) {
                         }
 
                         if err := writeVaultFile(false); err == nil {
-                          w.WriteHeader(http.StatusNoContent)
+                          w.WriteHeader(http.StatusOK)
 
                         } else {
                           http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -1457,7 +1457,7 @@ func apiPostHandler(w http.ResponseWriter, r *http.Request) {
             vault.Namespaces[ns][k] = &request
 
             if err := writeVaultFile(false); err == nil {
-              w.WriteHeader(http.StatusNoContent)
+              w.WriteHeader(http.StatusOK)
 
             } else {
               http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -1488,7 +1488,7 @@ func apiPostHandler(w http.ResponseWriter, r *http.Request) {
             }
 
             if err := writeVaultFile(false); err == nil {
-              w.WriteHeader(http.StatusNoContent)
+              w.WriteHeader(http.StatusOK)
 
             } else {
               http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -1535,7 +1535,7 @@ func apiDeleteHandler(w http.ResponseWriter, r *http.Request) {
               }
 
               if err := writeVaultFile(false); err == nil {
-                w.WriteHeader(http.StatusNoContent)
+                w.WriteHeader(http.StatusOK)
 
               } else {
                 http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -1571,7 +1571,7 @@ func apiDeleteHandler(w http.ResponseWriter, r *http.Request) {
               }
 
               if err := writeVaultFile(false); err == nil {
-                w.WriteHeader(http.StatusNoContent)
+                w.WriteHeader(http.StatusOK)
 
               } else {
                 http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -1600,7 +1600,7 @@ func apiDeleteHandler(w http.ResponseWriter, r *http.Request) {
               }
 
               if err := writeVaultFile(false); err == nil {
-                w.WriteHeader(http.StatusNoContent)
+                w.WriteHeader(http.StatusOK)
 
               } else {
                 http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -1623,7 +1623,7 @@ func apiDeleteHandler(w http.ResponseWriter, r *http.Request) {
             delete(vault.Namespaces[ns], k)
 
             if err := writeVaultFile(false); err == nil {
-              w.WriteHeader(http.StatusNoContent)
+              w.WriteHeader(http.StatusOK)
 
             } else {
               http.Error(w, err.Error(), http.StatusInternalServerError)

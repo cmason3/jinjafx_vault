@@ -33,7 +33,6 @@
         validate_certs: "{{ vault_verify|default(True) }}"
         timeout: "{{ vault_timeout|default(5) }}"
         method: POST
-        status_code: 204
         headers:
           "X-Vault-Token": "{{ jinjafx_vault_login.json.token }}"
 
