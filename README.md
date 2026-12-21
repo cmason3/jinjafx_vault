@@ -117,7 +117,7 @@ There is also a JinjaFx Vault Ansible role that provides a similar `jinjafx_vaul
 
 <table>
 <tr><th>Description</th><th>Method</th><th>URL</th><th>Request Body</th><th>Required Roles</th></tr>
-<tr><td>Login to Vault</td><td>`POST`</td><td>`/v1/login`</td><td>
+<tr><td>Login to Vault</td><td><code>POST</code></td><td><code>/v1/login</code></td><td>
 
 ```json
 {
@@ -125,7 +125,6 @@ There is also a JinjaFx Vault Ansible role that provides a similar `jinjafx_vaul
   "password": "<password>"
 }
 ```
-
 </td><td><ul><li>Admin</li><li>User</li></ul></td></tr>
 </table>
 
