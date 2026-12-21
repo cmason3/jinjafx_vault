@@ -2,7 +2,7 @@
 
 JinjaFx Vault is a Secrets Manager written in Go. It was written to accompany [JinjaFx](https://github.com/cmason3/jinjafx) to provide the ability to store credentials in a secure encrypted vault, with more granular access controls than Ansible Vault. It takes its inspiration from HasiCorp Vault, but with a much reduced feature set. The vault itself is encrypted using XChaCha20-Poly1305 with a cryptographically secure 32 byte random key, which provides 256-bit encryption. User credentials are stored within the vault using the Argon2id password hashing function where `t=8`, `m=32768` and `p=4`. Alongside standard user/password credentials it also supports secure ldap to authenticate users.
 
-JinjaFx Vault uses the concept of namespaces, which contain variables that can hold arbituary data (i.e. strings, numbers, arrays, lists, etc). Users are granted read/write or read-only access to namespaces to provide granular role based access control. All access to the vault is via a HTTP REST API, with the preference being via TLS unless you are placing a TLS based proxy in front of it (e.g. HAProxy or NGINX).
+JinjaFx Vault uses the concept of namespaces, which contain variables that can hold arbituary data (i.e. strings, numbers, arrays, lists, etc). Users are granted read/write or read-only access to namespaces to provide granular role based access control. All access to the vault is via a HTTP REST API, with the preference being via TLS unless you are placing a TLS based proxy in front of it (e.g. haproxy or nginx).
 
 ### Usage
 
@@ -36,11 +36,11 @@ Environment Variables:
 
 The following commands will install JinjaFx Vault as a system service listening on `https://localhost:8443`.
 
-```
+```shell
 jinjafx_vault -init <jinjafx.vault>
 ```
 
-```
+```ini
 sudo tee /etc/systemd/system/jinjafx_vault.service >/dev/null <<-EOF
 [Unit]
 Description=JinjaFx Vault
@@ -56,7 +56,7 @@ WantedBy=default.target
 EOF
 ```
 
-```
+```shell
 sudo systemctl daemon-reload
 sudo systemctl enable --now jinjafx_vault.service
 sudo systemctl status jinjafx_vault.service
@@ -73,7 +73,7 @@ Once you have initialised a new vault and are serving it over HTTP or HTTPS, you
 
 #### Login as "root"
 
-```json
+```
 export TOKEN=$(curl -sS -X POST \
   -d '{ "user": "root", "password": "<password>" }' \
   https://localhost:8443/v1/login | jq -r '.token')
@@ -83,7 +83,7 @@ This will result in a JSON response with a token that can be used for subsequent
 
 #### Create UserPass User "user1"
 
-```json
+```
 curl -sS -X POST -H "X-Vault-Token: $TOKEN" \
   -d '{ "description": "<description>", "password": "<password>" }' \
   https://localhost:8443/v1/user/user1/userpass
@@ -91,14 +91,14 @@ curl -sS -X POST -H "X-Vault-Token: $TOKEN" \
 
 #### Create Namespace "default"
 
-```json
+```
 curl -sS -X POST -H "X-Vault-Token: $TOKEN" \
   https://localhost:8443/v1/namespace/default
 ```
 
 #### Assign User "user1" to Namespace "default" with Read/Write Permissions
 
-```json
+```
 curl -sS -X POST -H "X-Vault-Token: $TOKEN" \
   -d '{ "user1": "rw" }' \
   https://localhost:8443/v1/namespace/default/users
@@ -108,7 +108,7 @@ The new "user1" account can now be used to add variable "var1" to the "default" 
 
 #### Login as "user1"
 
-```json
+```
 export TOKEN=$(curl -sS -X POST \
   -d '{ "user": "user1", "password": "<password>" }' \
   https://localhost:8443/v1/login | jq -r '.token')
@@ -116,7 +116,7 @@ export TOKEN=$(curl -sS -X POST \
 
 #### Create Variable "var1" to Namespace "default"
 
-```json
+```
 curl -sS -X POST -H "X-Vault-Token: $TOKEN" \
   -d '{ "data": "value" }' \
   https://localhost:8443/v1/data/default/var1
@@ -124,7 +124,7 @@ curl -sS -X POST -H "X-Vault-Token: $TOKEN" \
 
 #### Get Variable "var1" from Namespace "default"
 
-```json
+```
 curl -sS -X GET -H "X-Vault-Token: $TOKEN" \
   https://localhost:8443/v1/data/default/var1
 ```
