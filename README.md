@@ -108,7 +108,7 @@ The new "user1" account can now be used to add variable "var1" to the "default" 
 
 #### Login as "user1"
 
-```shell
+```bash
 export TOKEN=$(curl -sS -X POST \
   -d '{ "user": "user1", "password": "<password>" }' \
   https://localhost:8443/v1/login | jq -r '.token')
