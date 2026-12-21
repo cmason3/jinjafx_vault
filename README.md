@@ -36,7 +36,7 @@ Environment Variables:
 
 The following commands will install JinjaFx Vault as a system service listening on `https://localhost:8443`.
 
-```shell
+```
 jinjafx_vault -init <jinjafx.vault>
 ```
 
@@ -56,7 +56,7 @@ WantedBy=default.target
 EOF
 ```
 
-```shell
+```
 sudo systemctl daemon-reload
 sudo systemctl enable --now jinjafx_vault.service
 sudo systemctl status jinjafx_vault.service
@@ -108,7 +108,7 @@ The new "user1" account can now be used to add variable "var1" to the "default" 
 
 #### Login as "user1"
 
-```
+```shell
 export TOKEN=$(curl -sS -X POST \
   -d '{ "user": "user1", "password": "<password>" }' \
   https://localhost:8443/v1/login | jq -r '.token')
