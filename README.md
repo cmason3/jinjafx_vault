@@ -135,7 +135,7 @@ There is also a JinjaFx Vault Ansible role that provides a similar `jinjafx_vaul
 
 ### REST API Methods
 
-:blue_square: **Login to Vault** `POST /v1/login`
+:large_orange_diamond: **Login to Vault** `POST /v1/login`
 
 **Required Roles:**
 - Admin
@@ -157,7 +157,7 @@ There is also a JinjaFx Vault Ansible role that provides a similar `jinjafx_vaul
 
 <hr>
 
-:blue_square: **Logout from Vault** `POST /v1/logout`
+:large_orange_diamond: **Logout from Vault** `POST /v1/logout`
 
 **Required Roles:**
 - Admin
