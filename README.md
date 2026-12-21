@@ -155,7 +155,10 @@ The REST API isn't currently considered stable, so there might be changes to the
 **Response Codes:**
 | Code | Response |
 | :-: | :-- |
-| 200 | TBC |
+| 200 | OK (Logged In) |
+| 400 | Bad Request |
+| 401 | User Authentication Failed<br />User Disabled |
+| 429 | Too Many Failed Attempts |
 
 <hr>
 
@@ -168,7 +171,8 @@ The REST API isn't currently considered stable, so there might be changes to the
 **Response Codes:**
 | Code | Response |
 | :-: | :-- |
-| 200 | TBC |
+| 200 | OK (Logged Out) |
+| 401 | Not Logged In |
 
 <hr>
 
