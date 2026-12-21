@@ -121,6 +121,8 @@ There is also a JinjaFx Vault Ansible role that provides a similar `jinjafx_vaul
 | Logout from Vault | `POST` | `/v1/logout` | - | <ul><li>Admin</li><li>User</li></ul> |
 | Who Am I? | `GET` | `/v1/whoami` | - | <ul><li>Admin</li><li>User</li></ul> |
 | Get Audit Log | `GET` | `/v1/audit` | - | <ul><li>Admin</li></ul> |
+| Get User Profiles | `GET` | `/v1/profiles` | - | <ul><li>Admin</li></ul> |
+| Create LDAP Profile | `POST` | `/v1/profile/<profile>/ldap` | <pre lang="json">{&#13;  "ldap_server": "&lt;ldap_server&gt;",&#13;  "ldap_domain": "&lt;ldap_domain&gt;"&#13;}</pre> | <ul><li>Admin</li></ul> |
 
 
 <!--
