@@ -139,7 +139,14 @@ The REST API isn't currently considered stable, so there might be changes to the
 
 - <a href="#login">Login to Vault</a>
 - <a href="#logout">Logout from Vault</a>
+- <a href="#whoami">Who Am I?</a>
+- <a href="#audit">Get Audit Log</a>
+- <a href="#get_profiles">Get User Profiles</a>
+- <a href="#create_ldap_profile">Create LDAP User Profile</a>
+- <a href="#update_ldap_profile">Update LDAP User Profile</a>
+- <a href="#delete_profile">Delete User Profile</a>
 
+<hr>
 
 <a name="login"></a>
 :large_orange_diamond: **Login to Vault** `POST /v1/login`
@@ -181,6 +188,7 @@ The REST API isn't currently considered stable, so there might be changes to the
 
 <hr>
 
+<a name="whoami"></a>
 :large_orange_diamond: **Who Am I?** `GET /v1/whoami`
 
 **Required Roles:**
@@ -204,6 +212,7 @@ The REST API isn't currently considered stable, so there might be changes to the
 
 <hr>
 
+<a name="audit"></a>
 :large_orange_diamond: **Get Audit Log** `GET /v1/audit`
 
 **Required Roles:**
@@ -245,6 +254,7 @@ The REST API isn't currently considered stable, so there might be changes to the
 
 <hr>
 
+<a name="get_profiles"></a>
 :large_orange_diamond: **Get User Profiles** `GET /v1/profiles`
 
 **Required Roles:**
@@ -271,6 +281,7 @@ The REST API isn't currently considered stable, so there might be changes to the
 
 <hr>
 
+<a name="create_ldap_profile"></a>
 :large_orange_diamond: **Create LDAP User Profile** `POST /v1/profile/<profile>/ldap`
 
 **Required Roles:**
@@ -296,6 +307,7 @@ The REST API isn't currently considered stable, so there might be changes to the
 
 <hr>
 
+<a name="update_ldap_profile"></a>
 :large_orange_diamond: **Update LDAP User Profile** `POST /v1/profile/<profile>`
 
 **Required Roles:**
@@ -322,6 +334,7 @@ The REST API isn't currently considered stable, so there might be changes to the
 
 <hr>
 
+<a name="delete_profile"></a>
 :large_orange_diamond: **Delete User Profile** `DELETE /v1/profile/<profile>`
 
 **Required Roles:**
