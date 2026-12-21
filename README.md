@@ -144,7 +144,6 @@ The REST API isn't currently considered stable, so there might be changes to the
 - User
 
 **Request Body:**
-
 ```json
 {
   "user": "<user>",
@@ -240,6 +239,99 @@ The REST API isn't currently considered stable, so there might be changes to the
 
 <hr>
 
+:large_orange_diamond: **Get User Profiles** `GET /v1/profiles`
+
+**Required Roles:**
+- Admin
+
+**Example Response:**
+```json
+{
+  "<profile>": {
+    "profile_type": "ldap",
+    "ldap_server": "<ldap_server>",
+    "ldap_domain": "<ldap_domain>"
+  }
+}
+```
+
+**Response Codes:**
+| Code | Response |
+| :-: | :-- |
+| 200 | OK |
+| 401 | Not Logged In |
+| 403 | Insufficient Privileges |
+| 418 | User Password Expired - Password Change Required |
+
+<hr>
+
+:large_orange_diamond: **Create LDAP User Profile** `POST /v1/profile/<profile>/ldap`
+
+**Required Roles:**
+- Admin
+
+**Request Body:**
+```json
+{
+  "ldap_server": "<ldap_server>",
+  "ldap_domain": "<ldap_domain>"
+}
+```
+
+**Response Codes:**
+| Code | Response |
+| :-: | :-- |
+| 200 | OK |
+| 400 | Bad Request |
+| 401 | Not Logged In |
+| 403 | Insufficient Privileges<br />Permission Denied |
+| 409 | User Profile Already Exists |
+| 418 | User Password Expired - Password Change Required |
+
+<hr>
+
+:large_orange_diamond: **Update LDAP User Profile** `POST /v1/profile/<profile>`
+
+**Required Roles:**
+- Admin
+
+**Request Body:**
+```json
+{
+  "ldap_server": "<ldap_server>",
+  "ldap_domain": "<ldap_domain>"
+}
+```
+
+**Response Codes:**
+| Code | Response |
+| :-: | :-- |
+| 200 | OK |
+| 304 | User Profile Not Modified |
+| 400 | Bad Request |
+| 401 | Not Logged In |
+| 403 | Insufficient Privileges<br />Permission Denied |
+| 404 | User Profile Not Found |
+| 418 | User Password Expired - Password Change Required |
+
+<hr>
+
+:large_orange_diamond: **Delete User Profile** `DELETE /v1/profile/<profile>`
+
+**Required Roles:**
+- Admin
+
+**Response Codes:**
+| Code | Response |
+| :-: | :-- |
+| 200 | OK |
+| 400 | User Profile In Use |
+| 401 | Not Logged In |
+| 403 | Insufficient Privileges<br />Permission Denied |
+| 404 | User Profile Not Found |
+| 418 | User Password Expired - Password Change Required |
+
+<hr>
 
 
 
@@ -250,89 +342,16 @@ The REST API isn't currently considered stable, so there might be changes to the
 
 
 
-<details>
- <summary><b>Get Audit Log</b><br />&nbsp;&nbsp;&nbsp;&nbsp;<code>GET</code> <code><b>/v1/audit</b></code></summary>
 
- #### Required Roles
- - admin
 
- #### Required Headers
- - X-Vault-Token
 
- #### Response Codes
- | Code | Response |
- | :-: | :-- |
- | 200 | OK |
- | 401 | Not Logged In |
- | 403 | Insufficient Privileges |
- | 418 | User Password Expired |
 
- #### Example Request
- ```
- curl -sS -X GET -H "X-Vault-Token: $TOKEN" https://localhost:8443/v1/audit
- ```
 
- #### Example Response
- ```json
- {
-   "2026-08-24T12:44:00.925439627Z": {
-     "user": "system",
-     "address": "local",
-     "message": "Vault Initialised"
-   },
-   "2026-08-24T12:46:33.183923586Z": {
-     "user": "root",
-     "address": "127.0.0.1",
-     "message": "Created UserPass User '<user>'"
-   },
-   "2026-08-24T14:09:39.32707299Z": {
-     "user": "root",
-     "address": "127.0.0.1",
-     "message": "Created Namespace '<namespace>'"
-   },
-   "2026-08-24T14:10:57.545217863Z": {
-     "user": "root",
-     "address": "127.0.0.1",
-     "message": "Assigned User '<user>' to Namespace '<namespace>' as 'rw'"
-   }
- }
- ```
- <hr>
 
-</details>
 
-<details>
- <summary><b>Who Am I?</b><br />&nbsp;&nbsp;&nbsp;&nbsp;<code>GET</code> <code><b>/v1/whoami</b></code></summary>
 
- #### Required Roles
- - admin
- - user
 
- #### Required Headers
- - X-Vault-Token
 
- #### Response Codes
- | Code | Response |
- | :-: | :-- |
- | 200 | OK |
- | 401 | Not Logged In |
- | 418 | User Password Expired |
-
- #### Example Request
- ```
- curl -sS -X GET -H "X-Vault-Token: $TOKEN" https://localhost:8443/v1/whoami
- ```
-
- #### Example Response
- ```json
- {
-   "user": "root",
-   "roles": ["admin"]
- }
- ```
- <hr>
-
-</details>
 
 <details>
  <summary><b>Get User Profiles</b><br />&nbsp;&nbsp;&nbsp;&nbsp;<code>GET</code> <code><b>/v1/profiles</b></code></summary>
