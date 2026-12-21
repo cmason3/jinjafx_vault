@@ -115,6 +115,22 @@ There is also a JinjaFx Vault Ansible role that provides a similar `jinjafx_vaul
 
 ### REST API Methods
 
+*Login to Vault* `POST /v1/login`
+
+*Request Body:*
+
+```json
+{
+  "user": "<user>",
+  "password": "<password>"
+}
+```
+
+
+
+
+<!--
+
 | Description | Method | URL | Request Body | Required Roles |
 | :-- | :-: | :-- | :-- | :-- |
 | Login to Vault | `POST` | `/v1/login` | <pre lang="json">{&#13;  "user": "&lt;user&gt;",&#13;  "password": "&lt;password&gt;"&#13;}</pre> | <ul><li>Admin</li><li>User</li></ul> |
@@ -125,7 +141,6 @@ There is also a JinjaFx Vault Ansible role that provides a similar `jinjafx_vaul
 | Create LDAP Profile | `POST` | `/v1/profile/<profile>/ldap` | <pre lang="json">{&#13;  "ldap_server": "&lt;ldap_server&gt;",&#13;  "ldap_domain": "&lt;ldap_domain&gt;"&#13;}</pre> | <ul><li>Admin</li></ul> |
 
 
-<!--
 
 <table>
 <tr><th>Description</th><th>Method</th><th>URL</th><th>Request Body</th><th>Required Roles</th></tr>
