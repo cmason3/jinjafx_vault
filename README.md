@@ -115,9 +115,19 @@ There is also a JinjaFx Vault Ansible role that provides a similar `jinjafx_vaul
 
 ### REST API Methods
 
-| Description | Method | URL | Request Body | Required Roles |
-| :-- | :-: | :-- | :-- | :-- |
-| Login to Vault | `POST` | `/v1/login` | {<br />  "xx": "xxx"<br />} | - Admin<br />- User | 
+<table>
+<tr><th>Description</th><th>Method</th><th>URL</th><th>Request Body</th><th>Required Roles</th></tr>
+<tr><td>Login to Vault</td><td>`POST`</td><td>`/v1/login`</td><td>
+
+```json
+{
+  "user": "<user>",
+  "password": "<password>"
+}
+```
+
+</td><td><ul><li>Admin</li><li>User</li></ul></td></tr>
+</table>
 
 
 
