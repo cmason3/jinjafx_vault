@@ -73,7 +73,7 @@ type user struct {
   LdapServer string `json:"ldap_server,omitempty"` // Deprecated
   LdapDomain string `json:"ldap_domain,omitempty"` // Deprecated
   Expires string `json:"expires,omitempty"`
-  Expiry string `json:"expires,omitempty"` // Deprecated
+  Expiry string `json:"expiry,omitempty"` // Deprecated
   Profile string `json:"profile"`
   Flags []string `json:"flags,omitempty"`
   Disabled bool `json:"disabled"`
@@ -325,22 +325,13 @@ func readVaultFile(env bool) error {
                 vault.Users[u].Profile = "userpass"
               }
             }
-
-            vault.Audit[time.Now().UTC()] = &audit{
-              User: "system",
-              Address: "local",
-              Message: fmt.Sprintf("Upgraded Vault to v40"),
-            }
-
-            if err := writeVaultFile(false); err != nil {
-              return err
-            }
           }
 
           if vault.Version < 50 {
             for u := range vault.Users {
               if vault.Users[u].Profile == "userpass" {
                 vault.Users[u].Expires = vault.Users[u].Expiry
+                vault.Users[u].Expiry = ""
 
                 if len(vault.Users[u].Expires) == 0 {
                   vault.Users[u].Expires = "never"
@@ -953,7 +944,7 @@ func apiPostHandler(w http.ResponseWriter, r *http.Request) {
             if _, err := io.Copy(body, r.Body); err == nil {
               var schema = `{
                 "minProperties": 1,
-                "unevaluatedProperties": false,
+                "additionalProperties": false,
                 "patternProperties": {
                   "^[a-z][a-z0-9_]*$": { "type": "string", "enum": ["rw", "ro", "none"] }
                 }
@@ -1146,7 +1137,7 @@ func apiPostHandler(w http.ResponseWriter, r *http.Request) {
             if _, err := io.Copy(body, r.Body); err == nil {
               if p == "userpass" {
                 var schema = `{
-                  "unevaluatedProperties": false,
+                  "additionalProperties": false,
                   "required": ["description", "roles", "password"],
                   "properties": {
                     "description": { "type": "string", "pattern": "\\S+" },
@@ -1206,7 +1197,7 @@ func apiPostHandler(w http.ResponseWriter, r *http.Request) {
               } else if _, ok := vault.Profiles[p]; ok {
                 if vault.Profiles[p].ProfileType == "ldap" {
                   var schema = `{
-                    "unevaluatedProperties": false,
+                    "additionalProperties": false,
                     "required": ["description", "roles"],
                     "properties": {
                       "description": { "type": "string", "pattern": "\\S+" },
@@ -1271,13 +1262,13 @@ func apiPostHandler(w http.ResponseWriter, r *http.Request) {
               if _, err := io.Copy(body, r.Body); err == nil {
                 if p := vault.Users[u].Profile; p == "userpass" {
                   var schema = `{
-                    "unevaluatedProperties": false,
+                    "additionalProperties": false,
                     "properties": {
                       "description": { "type": "string", "pattern": "\\S+" },
                       "roles": { "type": "array", "items": { "type": "string", "enum": ["admin", "user"] }, "minItems": 1 },
                       "password": { "type": "string", "pattern": "\\S+" },
                       "expires": { "type": "string", "pattern": "^(?:[1-9][0-9]*(?:hr|dy|wk|mh|yr)|never)$" },
-                      "disabled": { "type": "boolean" }
+                      "disabled": { "type": "boolean" },
                       "expired": { "const": true }
                     }
                   }`
@@ -1295,19 +1286,24 @@ func apiPostHandler(w http.ResponseWriter, r *http.Request) {
                     var cflag bool
 
                     if err := json.Unmarshal(body.Bytes(), &request); err == nil {
-                      if request.Description != vault.Users[u].Description {
-                        vault.Users[u].Description = request.Description
-                        cflag = true
+                      if len(request.Description) > 0 {
+                        if request.Description != vault.Users[u].Description {
+                          vault.Users[u].Description = request.Description
+                          cflag = true
+                        }
                       }
 
-                      if !slices.Equal(request.Roles, vault.Users[u].Roles) {
-                        vault.Users[u].Roles = request.Roles
-                        cflag = true
+                      if len(request.Roles) > 0 {
+                        if !slices.Equal(request.Roles, vault.Users[u].Roles) {
+                          vault.Users[u].Roles = request.Roles
+                          cflag = true
+                        }
                       }
 
                       if len(request.Password) > 0 {
                         if h, err := getPasswordHash(request.Password); err == nil {
                           vault.Users[u].Password = h
+                          vault.Users[u].LastChanged = time.Now().UTC()
                           cflag = true
 
                         } else {
@@ -1316,9 +1312,11 @@ func apiPostHandler(w http.ResponseWriter, r *http.Request) {
                         }
                       }
 
-                      if request.Expires != vault.Users[u].Expires {
-                        vault.Users[u].Expires = request.Expires
-                        cflag = true
+                      if len(request.Expires) > 0 {
+                        if request.Expires != vault.Users[u].Expires {
+                          vault.Users[u].Expires = request.Expires
+                          cflag = true
+                        }
                       }
 
                       if request.Expired {
@@ -1355,7 +1353,7 @@ func apiPostHandler(w http.ResponseWriter, r *http.Request) {
                   }
                 } else if vault.Profiles[p].ProfileType == "ldap" {
                   var schema = `{
-                    "unevaluatedProperties": false,
+                    "additionalProperties": false,
                     "properties": {
                       "description": { "type": "string", "pattern": "\\S+" },
                       "profile": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
@@ -1375,28 +1373,34 @@ func apiPostHandler(w http.ResponseWriter, r *http.Request) {
                     var cflag bool
 
                     if err := json.Unmarshal(body.Bytes(), &request); err == nil {
-                      if request.Description != vault.Users[u].Description {
-                        vault.Users[u].Description = request.Description
-                        cflag = true
+                      if len(request.Description) > 0 {
+                        if request.Description != vault.Users[u].Description {
+                          vault.Users[u].Description = request.Description
+                          cflag = true
+                        }
                       }
 
-                      if !slices.Equal(request.Roles, vault.Users[u].Roles) {
-                        vault.Users[u].Roles = request.Roles
-                        cflag = true
+                      if len(request.Roles) > 0 {
+                        if !slices.Equal(request.Roles, vault.Users[u].Roles) {
+                          vault.Users[u].Roles = request.Roles
+                          cflag = true
+                        }
                       }
 
-                      if request.Profile != vault.Users[u].Profile {
-                        if _, ok := vault.Profiles[request.Profile]; ok {
-                          if vault.Profiles[request.Profile].ProfileType == vault.Profiles[vault.Users[u].Profile].ProfileType {
-                            vault.Users[u].Profile = request.Profile
-                            cflag = true
+                      if len(request.Profile) > 0 {
+                        if request.Profile != vault.Users[u].Profile {
+                          if _, ok := vault.Profiles[request.Profile]; ok {
+                            if vault.Profiles[request.Profile].ProfileType == vault.Profiles[vault.Users[u].Profile].ProfileType {
+                              vault.Users[u].Profile = request.Profile
+                              cflag = true
 
+                            } else {
+                              http.Error(w, "User Profile Mismatch", http.StatusBadRequest)
+                            }
                           } else {
-                            http.Error(w, "User Profile Mismatch", http.StatusBadRequest)
+                            http.Error(w, "User Profile Not Found", http.StatusNotFound)
+                            return
                           }
-                        } else {
-                          http.Error(w, "User Profile Not Found", http.StatusNotFound)
-                          return
                         }
                       }
 
@@ -1755,6 +1759,7 @@ func main() {
           Profile: "userpass",
           Password: h,
           LastChanged: time.Now().UTC(),
+          Expires: "never",
         }
       } else {
         fmt.Fprintf(os.Stderr, "Error: %v\n", err)
