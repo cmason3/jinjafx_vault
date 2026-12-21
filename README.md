@@ -72,7 +72,8 @@ JinjaFx uses roles when defining users - the "admin" role is used to add/delete 
 Once you have initialised a new vault and are serving it over HTTP or HTTPS, you can access it via the `/v1/login` method of the REST API using the "root" account.
 
 #### Login as "root"
-```
+
+```json
 export TOKEN=$(curl -sS -X POST \
   -d '{ "user": "root", "password": "<password>" }' \
   https://localhost:8443/v1/login | jq -r '.token')
@@ -81,20 +82,23 @@ export TOKEN=$(curl -sS -X POST \
 This will result in a JSON response with a token that can be used for subsequent requests using the `X-Vault-Token` header. Using the root account we can now create a regular user "user1", a namespace "default" and then give the new user read/write access to it before logging out of the root account.
 
 #### Create UserPass User "user1"
-```
+
+```json
 curl -sS -X POST -H "X-Vault-Token: $TOKEN" \
   -d '{ "description": "<description>", "password": "<password>" }' \
   https://localhost:8443/v1/user/user1/userpass
 ```
 
 #### Create Namespace "default"
-```
+
+```json
 curl -sS -X POST -H "X-Vault-Token: $TOKEN" \
   https://localhost:8443/v1/namespace/default
 ```
 
 #### Assign User "user1" to Namespace "default" with Read/Write Permissions
-```
+
+```json
 curl -sS -X POST -H "X-Vault-Token: $TOKEN" \
   -d '{ "user1": "rw" }' \
   https://localhost:8443/v1/namespace/default/users
@@ -103,21 +107,24 @@ curl -sS -X POST -H "X-Vault-Token: $TOKEN" \
 The new "user1" account can now be used to add variable "var1" to the "default" namespace and then retrieve it.
 
 #### Login as "user1"
-```
+
+```json
 export TOKEN=$(curl -sS -X POST \
   -d '{ "user": "user1", "password": "<password>" }' \
   https://localhost:8443/v1/login | jq -r '.token')
 ```
 
 #### Create Variable "var1" to Namespace "default"
-```
+
+```json
 curl -sS -X POST -H "X-Vault-Token: $TOKEN" \
   -d '{ "data": "value" }' \
   https://localhost:8443/v1/data/default/var1
 ```
 
 #### Get Variable "var1" from Namespace "default"
-```
+
+```json
 curl -sS -X GET -H "X-Vault-Token: $TOKEN" \
   https://localhost:8443/v1/data/default/var1
 ```
