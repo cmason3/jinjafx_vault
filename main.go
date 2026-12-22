@@ -1310,6 +1310,7 @@ func apiPostHandler(w http.ResponseWriter, r *http.Request) {
               if _, err := io.Copy(body, r.Body); err == nil {
                 if p := vault.Users[u].Profile; p == "userpass" {
                   var schema = `{
+                    "minProperties": 1,
                     "additionalProperties": false,
                     "properties": {
                       "description": { "type": "string", "pattern": "\\S+" },
@@ -1411,6 +1412,7 @@ func apiPostHandler(w http.ResponseWriter, r *http.Request) {
                   }
                 } else if vault.Profiles[p].ProfileType == "ldap" {
                   var schema = `{
+                    "minProperties": 1,
                     "additionalProperties": false,
                     "properties": {
                       "description": { "type": "string", "pattern": "\\S+" },

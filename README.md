@@ -145,6 +145,22 @@ The REST API isn't currently considered stable, so there might be changes to the
 - <a href="#create_ldap_profile">Create LDAP User Profile</a>
 - <a href="#update_ldap_profile">Update LDAP User Profile</a>
 - <a href="#delete_profile">Delete User Profile</a>
+- <a href="#get_users">Get Users</a>
+- <a href="#create_ldap_user">Create LDAP User</a>
+- <a href="#create_userpass_user">Create UserPass User</a>
+- <a href="#update_ldap_user">Update LDAP User</a>
+- <a href="#update_userpass_user">Update UserPass User</a>
+- <a href="#change_userpass_password">Change UserPass Password</a>
+- <a href="#delete_user">Delete User</a>
+- <a href="#get_namespaces">Get Namespaces</a>
+- <a href="#create_namespace">Create Namespace</a>
+- <a href="#assign_user_namespace">Assign/Remove User to/from Namespace</a>
+- <a href="#delete_namespace">Delete Namespace</a>
+- <a href="#get_namespace_variable">Get Namespace Variable</a>
+- <a href="#get_namespace_variables">Get Namespace Variables</a>
+- <a href="#create_namespace_variable">Create/Update Namespace Variable</a>
+- <a href="#create_namespace_variables">Create/Update Namespace Variables</a>
+- <a href="#delete_namespace_variable">Delete Namespace Variable</a>
 
 <hr>
 
@@ -155,11 +171,14 @@ The REST API isn't currently considered stable, so there might be changes to the
 - Admin
 - User
 
-**Request Body:**
+**Request Body Schema:**
 ```json
 {
-  "user": "<user>",
-  "password": "<password>"
+  "required": ["user", "password"],
+  "properties": {
+    "user": { "type": "string" },
+    "password": { "type": "string" }
+  }
 }
 ```
 
@@ -294,11 +313,14 @@ The REST API isn't currently considered stable, so there might be changes to the
 **Required Roles:**
 - Admin
 
-**Request Body:**
+**Request Body Schema:**
 ```json
 {
-  "ldap_server": "<ldap_server>",
-  "ldap_domain": "<ldap_domain>"
+  "required": ["ldap_server", "ldap_domain"],
+  "properties": {
+    "ldap_server": { "type": "string" },
+    "ldap_domain": { "type": "string" }
+  }
 }
 ```
 
@@ -320,11 +342,15 @@ The REST API isn't currently considered stable, so there might be changes to the
 **Required Roles:**
 - Admin
 
-**Request Body:**
+**Request Body Schema:**
 ```json
 {
-  "ldap_server": "<ldap_server>",
-  "ldap_domain": "<ldap_domain>"
+  "required": [],
+  "minProperties": 1,
+  "properties": {
+    "ldap_server": { "type": "string" },
+    "ldap_domain": { "type": "string" }
+  }
 }
 ```
 
@@ -398,11 +424,14 @@ The REST API isn't currently considered stable, so there might be changes to the
 **Required Roles:**
 - Admin
 
-**Request Body:**
+**Request Body Schema:**
 ```json
 {
-  "description": "<description>",
-  "roles": ["admin", "user"]
+  "required": ["description", "roles"],
+  "properties": {
+    "description": { "type": "string" },
+    "roles": { "type": "array", "items": { "type": "string", "enum": ["admin", "user"] }, "minItems": 1 }
+  }
 }
 ```
 
@@ -425,14 +454,17 @@ The REST API isn't currently considered stable, so there might be changes to the
 **Required Roles:**
 - Admin
 
-**Request Body:**
+**Request Body Schema:**
 ```json
 {
-  "description": "<description>",
-  "roles": ["admin", "user"],
-  "password": "<password>",
-  "expires": "<duration>|never",
-  "expired": true
+  "required": ["description", "roles", "password"],
+  "properties": {
+    "description": { "type": "string" },
+    "roles": { "type": "array", "items": { "type": "string", "enum": ["admin", "user"] }, "minItems": 1 },
+    "password": { "type": "string" },
+    "expires": { "type": "string", "pattern": "^(?:[1-9][0-9]*(?:hr|dy|wk|mh|yr)|never)$" },
+    "expired": { "const": true }
+  }
 }
 ```
 
@@ -454,13 +486,17 @@ The REST API isn't currently considered stable, so there might be changes to the
 **Required Roles:**
 - Admin
 
-**Request Body:**
+**Request Body Schema:**
 ```json
 {
-  "description": "<description>",
-  "roles": ["admin", "user"],
-  "profile": "<profile>",
-  "disabled": <true|false>
+  "required": [],
+  "minProperties": 1,
+  "properties": {
+    "description": { "type": "string" },
+    "roles": { "type": "array", "items": { "type": "string", "enum": ["admin", "user"] }, "minItems": 1 },
+    "profile": { "type": "string" },
+    "disabled": { "type": "boolean" }
+  }
 }
 ```
 
@@ -483,15 +519,19 @@ The REST API isn't currently considered stable, so there might be changes to the
 **Required Roles:**
 - Admin
 
-**Request Body:**
+**Request Body Schema:**
 ```json
 {
-  "description": "<description>",
-  "roles": ["admin", "user"],
-  "password": "<password>",
-  "expires": "<duration>|never",
-  "disabled": <true|false>,
-  "expired": true
+  "required": [],
+  "minProperties": 1,
+  "properties": {
+    "description": { "type": "string" },
+    "roles": { "type": "array", "items": { "type": "string", "enum": ["admin", "user"] }, "minItems": 1 },
+    "password": { "type": "string" },
+    "expires": { "type": "string", "pattern": "^(?:[1-9][0-9]*(?:hr|dy|wk|mh|yr)|never)$" },
+    "disabled": { "type": "boolean" },
+    "expired": { "const": true }
+  }
 }
 ```
 
@@ -515,11 +555,14 @@ The REST API isn't currently considered stable, so there might be changes to the
 - Admin
 - User
 
-**Request Body:**
+**Request Body Schema:**
 ```json
 {
-  "old_password": "<old password>"
-  "password": "<new password>"
+  "required": ["old_password", "password"],
+  "properties": {
+    "old_password": { "type": "string" },
+    "password": { "type": "string" }
+  }
 }
 ```
 
@@ -601,7 +644,10 @@ The REST API isn't currently considered stable, so there might be changes to the
 **Request Body Schema:**
 ```json
 {
-  "<user>": { "type": "string", "enum": ["rw", "ro", "none"] }
+  "minProperties": 1,
+  "properties": {
+    "<user>": { "type": "string", "enum": ["rw", "ro", "none"] }
+  }
 }
 ```
 
@@ -699,7 +745,10 @@ The REST API isn't currently considered stable, so there might be changes to the
 **Request Body Schema:**
 ```json
 {
-  "data": { "type": ["string", "boolean", "number", "integer", "array", "object"] }
+  "required": ["data"],
+  "properties": {
+    "data": { "type": ["string", "boolean", "number", "integer", "array", "object"] }
+  }
 }
 ```
 
@@ -723,11 +772,11 @@ The REST API isn't currently considered stable, so there might be changes to the
 **Request Body Schema:**
 ```json
 {
-  "<variable1>": {
-    "data": { "type": ["string", "boolean", "number", "integer", "array", "object"] }
-  },
-  "<variable2>": {
-    "data": { "type": ["string", "boolean", "number", "integer", "array", "object"] }
+  "minProperties": 1,
+  "properties": {
+    "<variable>": {
+      "data": { "type": ["string", "boolean", "number", "integer", "array", "object"] }
+    }
   }
 }
 ```
