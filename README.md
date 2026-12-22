@@ -138,53 +138,36 @@ There is also a JinjaFx Vault Ansible role that provides a similar `jinjafx_vaul
 The REST API isn't currently considered stable, so there might be changes to the public API whilst new features are added. This message will be removed once it is considered stable and no further changes are expected to the API.
 
 <table>
-<tr><td width="50%" align="left"><a href="#login">Login to Vault</a></td><td width="50%" align="right"><code>POST /v1/login</code></td></tr>
+<tr><td><a href="#login">Login to Vault</a></td><td align="right"><code>POST /v1/login</code></td></tr>
+<tr><td><a href="#login">Logout from Vault</a></td><td align="right"><code>POST /v1/logout</code></td></tr>
+
+<tr><td><a href="#whoami">Who Am I?</a></td><td align="right"><code>GET /v1/whoami</code></td></tr>
+<tr><td><a href="#get_audit">Get Audit Log</a></td><td align="right"><code>GET /v1/audit</code></td></tr>
+
+<tr><td><a href="#get_profiles">Get User Profiles</a></td><td align="right"><code>GET /v1/profiles</code></td></tr>
+<tr><td><a href="#create_ldap_profile">Create LDAP User Profile</a></td><td align="right"><code>POST /v1/profile/&lt;profile&gt;/ldap</code></td></tr>
+<tr><td><a href="#update_ldap_profile">Update LDAP User Profile</a></td><td align="right"><code>POST /v1/profile/&lt;profile&gt;</code></td></tr>
+<tr><td><a href="#delete_profile">Delete User Profile</a></td><td align="right"><code>DELETE /v1/profile/&lt;profile&gt;</code></td></tr>
+
+<tr><td><a href="#get_users">Get Users</a></td><td align="right"><code>GET /v1/users</code></td></tr>
+<tr><td><a href="#create_ldap_user">Create LDAP User</a></td><td align="right"><code>POST /v1/user/&lt;user&gt;/&lt;profile&gt;</code></td></tr>
+<tr><td><a href="#create_userpass_user">Create UserPass User</a></td><td align="right"><code>POST /v1/user/&lt;user&gt;/userpass</code></td></tr>
+<tr><td><a href="#update_ldap_user">Update LDAP User</a></td><td align="right"><code>POST /v1/user/&lt;user&gt;</code></td></tr>
+<tr><td><a href="#update_userpass_user">Update UserPass User</a></td><td align="right"><code>POST /v1/user/&lt;user&gt;</code></td></tr>
+<tr><td><a href="#change_userpass_password">Change UserPass Password</a></td><td align="right"><code>POST /v1/chpass</code></td></tr>
+<tr><td><a href="#delete_user">Delete User</a></td><td align="right"><code>DELETE /v1/user/&lt;user&gt;</code></td></tr>
+
+<tr><td><a href="#get_namespaces">Get Namespaces</a></td><td align="right"><code>GET /v1/namespaces</code></td></tr>
+<tr><td><a href="#create_namespace">Create Namespace</a></td><td align="right"><code>POST /v1/namespace/&lt;namespace&gt;</code></td></tr>
+<tr><td><a href="#assign_user_namespace">Assign/Remove User to/from Namespace</a></td><td align="right"><code>POST /v1/namespace/&lt;namespace&gt;/users</code></td></tr>
+<tr><td><a href="#delete_namespace">Delete Namespace</a></td><td align="right"><code>DELETE /v1/namespace/&lt;namespace&gt;</code></td></tr>
+
+<tr><td><a href="#get_namespace_variable">Get Namespace Variable</a></td><td align="right"><code>GET /v1/data/&lt;namespace&gt;/&lt;variable&gt;</code></td></tr>
+<tr><td><a href="#get_namespace_variables">Get Namespace Variables</a></td><td align="right"><code>GET /v1/data/&lt;namespace&gt;</code></td></tr>
+<tr><td><a href="#create_namespace_variable">Create/Update Namespace Variable</a></td><td align="right"><code>POST /v1/data/&lt;namespace&gt;/&lt;variable&gt;</code></td></tr>
+<tr><td><a href="#create_namespace_variables">Create/Update Namespace Variables</a></td><td align="right"><code>POST /v1/data/&lt;namespace&gt;</code></td></tr>
+<tr><td><a href="#delete_namespace_variable">Delete Namespace Variable</a></td><td align="right"><code>DELETE /v1/data/&lt;namespace&gt;/&lt;variable&gt;</code></td></tr>
 </table>
-
-<hr>
-<hr>
-<hr>
-
-
-- <a href="#login">Login to Vault</a> <p align="right">`POST /v1/login`</p>
-- <a href="#logout">Logout from Vault</a> `POST /v1/logout`
-
-<hr>
-
-- <a href="#whoami">Who Am I?</a> `GET /v1/whoami`
-- <a href="#get_audit">Get Audit Log</a> `GET /v1/audit`
-
-<hr>
-
-- <a href="#get_profiles">Get User Profiles</a> `GET /v1/profiles`
-- <a href="#create_ldap_profile">Create LDAP User Profile</a> `POST /v1/profile/<profile>/ldap`
-- <a href="#update_ldap_profile">Update LDAP User Profile</a> `POST /v1/profile/<profile>`
-- <a href="#delete_profile">Delete User Profile</a> `DELETE /v1/profile/<profile>`
-
-<hr>
-
-- <a href="#get_users">Get Users</a> `GET /v1/users`
-- <a href="#create_ldap_user">Create LDAP User</a> `POST /v1/user/<user>/<profile>`
-- <a href="#create_userpass_user">Create UserPass User</a> `POST /v1/user/<user>/userpass`
-- <a href="#update_ldap_user">Update LDAP User</a> `POST /v1/user/<user>`
-- <a href="#update_userpass_user">Update UserPass User</a> `POST /v1/user/<user>`
-- <a href="#change_userpass_password">Change UserPass Password</a> `POST /v1/chpass`
-- <a href="#delete_user">Delete User</a> `DELETE /v1/user/<user>`
-
-<hr>
-
-- <a href="#get_namespaces">Get Namespaces</a> `GET /v1/namespaces`
-- <a href="#create_namespace">Create Namespace</a> `POST /v1/namespace/<namespace>`
-- <a href="#assign_user_namespace">Assign/Remove User to/from Namespace</a> `POST /v1/namespace/<namespace>/users`
-- <a href="#delete_namespace">Delete Namespace</a> `DELETE /v1/namespace/<namespace>`
-
-<hr>
-
-- <a href="#get_namespace_variable">Get Namespace Variable</a> `GET /v1/data/<namespace>/<variable>`
-- <a href="#get_namespace_variables">Get Namespace Variables</a> `GET /v1/data/<namespace>`
-- <a href="#create_namespace_variable">Create/Update Namespace Variable</a> `POST /v1/data/<namespace>/<variable>`
-- <a href="#create_namespace_variables">Create/Update Namespace Variables</a> `POST /v1/data/<namespace>`
-- <a href="#delete_namespace_variable">Delete Namespace Variable</a> `DELETE /v1/data/<namespace>/<variable>`
 
 <hr>
 
