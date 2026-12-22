@@ -139,10 +139,11 @@ The REST API isn't currently considered stable, so there might be changes to the
 
 - <a href="#login">Login to Vault</a>
 - <a href="#logout">Logout from Vault</a>
-
-
 - <a href="#whoami">Who Am I?</a>
 - <a href="#get_audit">Get Audit Log</a>
+
+<hr>
+
 - <a href="#get_profiles">Get User Profiles</a>
 - <a href="#create_ldap_profile">Create LDAP User Profile</a>
 - <a href="#update_ldap_profile">Update LDAP User Profile</a>
