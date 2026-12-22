@@ -147,35 +147,35 @@ The REST API isn't currently considered stable, so there might be changes to the
 
 <hr>
 
-- <a href="#get_profiles">Get User Profiles</a>
-- <a href="#create_ldap_profile">Create LDAP User Profile</a>
-- <a href="#update_ldap_profile">Update LDAP User Profile</a>
-- <a href="#delete_profile">Delete User Profile</a>
+- <a href="#get_profiles">Get User Profiles</a> `GET /v1/profiles`
+- <a href="#create_ldap_profile">Create LDAP User Profile</a> `POST /v1/profile/<profile>/ldap`
+- <a href="#update_ldap_profile">Update LDAP User Profile</a> `POST /v1/profile/<profile>`
+- <a href="#delete_profile">Delete User Profile</a> `DELETE /v1/profile/<profile>`
 
 <hr>
 
-- <a href="#get_users">Get Users</a>
-- <a href="#create_ldap_user">Create LDAP User</a>
-- <a href="#create_userpass_user">Create UserPass User</a>
-- <a href="#update_ldap_user">Update LDAP User</a>
-- <a href="#update_userpass_user">Update UserPass User</a>
-- <a href="#change_userpass_password">Change UserPass Password</a>
-- <a href="#delete_user">Delete User</a>
+- <a href="#get_users">Get Users</a> `GET /v1/users`
+- <a href="#create_ldap_user">Create LDAP User</a> `POST /v1/user/<user>/<profile>`
+- <a href="#create_userpass_user">Create UserPass User</a> `POST /v1/user/<user>/userpass`
+- <a href="#update_ldap_user">Update LDAP User</a> `POST /v1/user/<user>`
+- <a href="#update_userpass_user">Update UserPass User</a> `POST /v1/user/<user>`
+- <a href="#change_userpass_password">Change UserPass Password</a> `POST /v1/chpass`
+- <a href="#delete_user">Delete User</a> `DELETE /v1/user/<user>`
 
 <hr>
 
-- <a href="#get_namespaces">Get Namespaces</a>
-- <a href="#create_namespace">Create Namespace</a>
-- <a href="#assign_user_namespace">Assign/Remove User to/from Namespace</a>
-- <a href="#delete_namespace">Delete Namespace</a>
+- <a href="#get_namespaces">Get Namespaces</a> `GET /v1/namespaces`
+- <a href="#create_namespace">Create Namespace</a> `POST /v1/namespace/<namespace>`
+- <a href="#assign_user_namespace">Assign/Remove User to/from Namespace</a> `POST /v1/namespace/<namespace>/users`
+- <a href="#delete_namespace">Delete Namespace</a> `DELETE /v1/namespace/<namespace>`
 
 <hr>
 
-- <a href="#get_namespace_variable">Get Namespace Variable</a>
-- <a href="#get_namespace_variables">Get Namespace Variables</a>
-- <a href="#create_namespace_variable">Create/Update Namespace Variable</a>
-- <a href="#create_namespace_variables">Create/Update Namespace Variables</a>
-- <a href="#delete_namespace_variable">Delete Namespace Variable</a>
+- <a href="#get_namespace_variable">Get Namespace Variable</a> `GET /v1/data/<namespace>/<variable>`
+- <a href="#get_namespace_variables">Get Namespace Variables</a> `GET /v1/data/<namespace>`
+- <a href="#create_namespace_variable">Create/Update Namespace Variable</a> `POST /v1/data/<namespace>/<variable>`
+- <a href="#create_namespace_variables">Create/Update Namespace Variables</a> `POST /v1/data/<namespace>`
+- <a href="#delete_namespace_variable">Delete Namespace Variable</a> `DELETE /v1/data/<namespace>/<variable>`
 
 <hr>
 
