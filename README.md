@@ -165,11 +165,13 @@ The REST API isn't currently considered stable, so there might be changes to the
 <hr>
 
 <a name="login"></a>
-:large_orange_diamond: **Login to Vault** `POST /v1/login`
+:large_orange_diamond: **Login to Vault**
 
 **Required Roles:**
 - Admin
 - User
+
+**Request URL:** `POST /v1/login`
 
 **Request Schema:**
 ```json
