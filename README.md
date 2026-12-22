@@ -345,7 +345,6 @@ The REST API isn't currently considered stable, so there might be changes to the
 **Request Schema:**
 ```json
 {
-  "required": [],
   "minProperties": 1,
   "properties": {
     "ldap_server": { "type": "string" },
@@ -489,7 +488,6 @@ The REST API isn't currently considered stable, so there might be changes to the
 **Request Schema:**
 ```json
 {
-  "required": [],
   "minProperties": 1,
   "properties": {
     "description": { "type": "string" },
@@ -522,7 +520,6 @@ The REST API isn't currently considered stable, so there might be changes to the
 **Request Schema:**
 ```json
 {
-  "required": [],
   "minProperties": 1,
   "properties": {
     "description": { "type": "string" },
