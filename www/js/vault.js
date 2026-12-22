@@ -208,6 +208,7 @@
     }
   }
 
+  /*
   function buildApiModal(e) {
     let method = sessionStorage.getItem('api_method');
     if (!method) method = e.value;
@@ -243,6 +244,7 @@
     }
     document.getElementById('api_url').focus();
   }
+  */
 
   window.addEventListener('load', (e) => {
     document.getElementById('admin').addEventListener('click', (e) => {
@@ -280,6 +282,7 @@
       }
     });
 
+    /*
     document.getElementById('api_modal').addEventListener('shown.bs.modal', (e) => {
       document.getElementById('api_url').focus();
     });
@@ -380,9 +383,10 @@
     document.getElementById('api-help').addEventListener('click', (e) => {
       window.open('https://github.com/cmason3/jinjafx_vault#rest-api-methods');
     });
+    */
 
     document.getElementById('api').addEventListener('click', (e) => {
-      buildApiModal(document.getElementById('api_method'));
+      // buildApiModal(document.getElementById('api_method'));
       new bootstrap.Modal(document.getElementById('api_modal')).show();
     });
 
