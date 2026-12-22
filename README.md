@@ -171,7 +171,7 @@ The REST API isn't currently considered stable, so there might be changes to the
 - Admin
 - User
 
-**Request Body Schema:**
+**Request Schema:**
 ```json
 {
   "required": ["user", "password"],
@@ -182,7 +182,7 @@ The REST API isn't currently considered stable, so there might be changes to the
 }
 ```
 
-**Example Response Body (200 OK):**
+**Example Response (200 OK):**
 ```json
 {
   "token": "6b5ee43f-8b0f-4189-9d65-d7e9bf4534da"
@@ -221,7 +221,7 @@ The REST API isn't currently considered stable, so there might be changes to the
 - Admin
 - User
 
-**Example Response Body (200 OK):**
+**Example Response (200 OK):**
 ```json
 {
   "user": "root",
@@ -244,7 +244,7 @@ The REST API isn't currently considered stable, so there might be changes to the
 **Required Roles:**
 - Admin
 
-**Example Response Body (200 OK):**
+**Example Response (200 OK):**
 ```json
 {
   "2026-08-24T12:44:00.925439627Z": {
@@ -286,7 +286,7 @@ The REST API isn't currently considered stable, so there might be changes to the
 **Required Roles:**
 - Admin
 
-**Example Response Body (200 OK):**
+**Example Response (200 OK):**
 ```json
 {
   "<profile>": {
@@ -313,7 +313,7 @@ The REST API isn't currently considered stable, so there might be changes to the
 **Required Roles:**
 - Admin
 
-**Request Body Schema:**
+**Request Schema:**
 ```json
 {
   "required": ["ldap_server", "ldap_domain"],
@@ -342,7 +342,7 @@ The REST API isn't currently considered stable, so there might be changes to the
 **Required Roles:**
 - Admin
 
-**Request Body Schema:**
+**Request Schema:**
 ```json
 {
   "required": [],
@@ -391,7 +391,7 @@ The REST API isn't currently considered stable, so there might be changes to the
 **Required Roles:**
 - Admin
 
-**Example Response Body (200 OK):**
+**Example Response (200 OK):**
 ```json
 {
   "root": {
@@ -424,7 +424,7 @@ The REST API isn't currently considered stable, so there might be changes to the
 **Required Roles:**
 - Admin
 
-**Request Body Schema:**
+**Request Schema:**
 ```json
 {
   "required": ["description", "roles"],
@@ -454,7 +454,7 @@ The REST API isn't currently considered stable, so there might be changes to the
 **Required Roles:**
 - Admin
 
-**Request Body Schema:**
+**Request Schema:**
 ```json
 {
   "required": ["description", "roles", "password"],
@@ -486,7 +486,7 @@ The REST API isn't currently considered stable, so there might be changes to the
 **Required Roles:**
 - Admin
 
-**Request Body Schema:**
+**Request Schema:**
 ```json
 {
   "required": [],
@@ -519,7 +519,7 @@ The REST API isn't currently considered stable, so there might be changes to the
 **Required Roles:**
 - Admin
 
-**Request Body Schema:**
+**Request Schema:**
 ```json
 {
   "required": [],
@@ -555,7 +555,7 @@ The REST API isn't currently considered stable, so there might be changes to the
 - Admin
 - User
 
-**Request Body Schema:**
+**Request Schema:**
 ```json
 {
   "required": ["old_password", "password"],
@@ -599,7 +599,7 @@ The REST API isn't currently considered stable, so there might be changes to the
 **Required Roles:**
 - Admin
 
-**Example Response Body (200 OK):**
+**Example Response (200 OK):**
 ```json
 {
   "<namespace1>": "<permission>",
@@ -641,7 +641,7 @@ The REST API isn't currently considered stable, so there might be changes to the
 **Required Roles:**
 - Admin
 
-**Request Body Schema:**
+**Request Schema:**
 ```json
 {
   "minProperties": 1,
@@ -688,7 +688,7 @@ The REST API isn't currently considered stable, so there might be changes to the
 **Required Roles:**
 - User
 
-**Example Response Body (200 OK):**
+**Example Response (200 OK):**
 ```json
 {
   "data": <value>
@@ -713,7 +713,7 @@ The REST API isn't currently considered stable, so there might be changes to the
 **Required Roles:**
 - User
 
-**Example Response Body (200 OK):**
+**Example Response (200 OK):**
 ```json
 {
   "<variable1>": {
@@ -742,7 +742,7 @@ The REST API isn't currently considered stable, so there might be changes to the
 **Required Roles:**
 - User
 
-**Request Body Schema:**
+**Request Schema:**
 ```json
 {
   "required": ["data"],
@@ -769,7 +769,7 @@ The REST API isn't currently considered stable, so there might be changes to the
 **Required Roles:**
 - User
 
-**Request Body Schema:**
+**Request Schema:**
 ```json
 {
   "minProperties": 1,
