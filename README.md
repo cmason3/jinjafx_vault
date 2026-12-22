@@ -138,12 +138,12 @@ There is also a JinjaFx Vault Ansible role that provides a similar `jinjafx_vaul
 The REST API isn't currently considered stable, so there might be changes to the public API whilst new features are added. This message will be removed once it is considered stable and no further changes are expected to the API.
 
 - <a href="#login">Login to Vault</a> `POST /v1/login`
-- <a href="#logout">Logout from Vault</a>
+- <a href="#logout">Logout from Vault</a> `POST /v1/logout`
 
 <hr>
 
-- <a href="#whoami">Who Am I?</a>
-- <a href="#get_audit">Get Audit Log</a>
+- <a href="#whoami">Who Am I?</a> `GET /v1/whoami`
+- <a href="#get_audit">Get Audit Log</a> `GET /v1/audit`
 
 <hr>
 
