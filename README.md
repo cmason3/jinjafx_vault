@@ -429,10 +429,10 @@ The REST API isn't currently considered stable, so there might be changes to the
 ```json
 {
   "description": "<description>",
-  "roles": ["admin" and/or "user"],
+  "roles": ["<role>", "..."],
   "password": "<password>",
-  "expires": "<duration>" or "never",
-  "expired": <true>
+  "expires": "<duration>|never",
+  "expired": true
 }
 ```
 
