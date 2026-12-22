@@ -402,7 +402,7 @@ The REST API isn't currently considered stable, so there might be changes to the
 ```json
 {
   "description": "<description>",
-  "roles": ["<role>", "..."] # "admin" or "user"
+  "roles": ["<role>", "..."] // "admin" or "user"
 }
 ```
 
