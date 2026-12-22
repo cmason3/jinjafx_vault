@@ -54,7 +54,7 @@ import (
   "github.com/cmason3/jinjafx_vault/internal/base58"
 )
 
-const Version = "0.5.0-DEV"
+const Version = "0.5.0"
 
 var args struct {
   listen, tlsCrt, tlsKey string
