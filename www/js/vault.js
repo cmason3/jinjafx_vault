@@ -387,7 +387,7 @@
     });
 
     try {
-      fetch('v1/whoami', { signal: AbortSignal.timeout(timeout) }).then((r) => {
+      fetch('v1/_whoami', { signal: AbortSignal.timeout(timeout) }).then((r) => {
         if (r.status === 200) {
           r.json().then((obj) => {
             let active = sessionStorage.getItem('active');

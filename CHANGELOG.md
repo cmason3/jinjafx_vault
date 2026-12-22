@@ -1,5 +1,8 @@
 # CHANGELOG
 
+### [v0.5.1] - In Development
+- Removed `/whoami` public API method
+
 ### [v0.5.0] - December 22, 2026
 - Major changes to the REST API to try and simplify it
 
@@ -97,6 +100,7 @@
 - Initial release
 
 
+[v0.5.1]: https://github.com/cmason3/jinjafx_vault/compare/v0.5.0...v0.5.1
 [v0.5.0]: https://github.com/cmason3/jinjafx_vault/compare/v0.4.0...v0.5.0
 [v0.4.0]: https://github.com/cmason3/jinjafx_vault/compare/v0.3.8...v0.4.0
 [v0.3.8]: https://github.com/cmason3/jinjafx_vault/compare/v0.3.7...v0.3.8

@@ -54,7 +54,7 @@ import (
   "github.com/cmason3/jinjafx_vault/internal/base58"
 )
 
-const Version = "0.5.0"
+const Version = "0.5.1-DEV"
 
 var args struct {
   listen, tlsCrt, tlsKey string
@@ -809,7 +809,7 @@ func apiGetHandler(w http.ResponseWriter, r *http.Request) {
 
         json.MarshalWrite(w, ns, jsontext.WithIndent("  "), json.Deterministic(true))
 
-      } else if r.URL.Path == "/whoami" { // Who Am I?
+      } else if r.URL.Path == "/_whoami" { // Who Am I?
         response := struct {
           User string `json:"user"`
           Roles []string `json:"roles"`

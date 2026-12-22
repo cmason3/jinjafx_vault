@@ -141,7 +141,6 @@ The REST API isn't currently considered stable, so there might be changes to the
 <tr><td><a href="#login">Login to Vault</a></td><td align="right"><code>POST /v1/login</code></td></tr>
 <tr><td><a href="#login">Logout from Vault</a></td><td align="right"><code>POST /v1/logout</code></td></tr>
 
-<tr><td><a href="#whoami">Who Am I?</a></td><td align="right"><code>GET /v1/whoami</code></td></tr>
 <tr><td><a href="#get_audit">Get Audit Log</a></td><td align="right"><code>GET /v1/audit</code></td></tr>
 
 <tr><td><a href="#get_profiles">Get User Profiles</a></td><td align="right"><code>GET /v1/profiles</code></td></tr>
@@ -218,30 +217,6 @@ The REST API isn't currently considered stable, so there might be changes to the
 | :-: | :-- |
 | 200 | OK (Logged Out) |
 | 401 | Not Logged In |
-
-<hr>
-
-<a name="whoami"></a>
-:large_orange_diamond: **Who Am I?** `GET /v1/whoami`
-
-**Required Roles:**
-- Admin
-- User
-
-**Example Response (200 OK):**
-```json
-{
-  "user": "root",
-  "roles": ["admin"]
-}
-```
-
-**Response Codes:**
-| Code | Response |
-| :-: | :-- |
-| 200 | OK |
-| 401 | Not Logged In |
-| 418 | User Password Expired - Password Change Required |
 
 <hr>
 
