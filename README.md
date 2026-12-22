@@ -402,12 +402,9 @@ The REST API isn't currently considered stable, so there might be changes to the
 ```json
 {
   "description": "<description>",
-  "roles": ["<role>", "..."]
+  "roles": ["<role>", "..."] # "admin" or "user"
 }
 ```
-
-> [!NOTE]
-> &lt;roles&gt; = "admin" | "user"
 
 **Response Codes:**
 | Code | Response |
