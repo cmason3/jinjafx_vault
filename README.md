@@ -2,7 +2,7 @@
 
 JinjaFx Vault is a Secrets Manager written in Go. It was written to accompany [JinjaFx](https://github.com/cmason3/jinjafx) to provide the ability to store credentials in a secure encrypted vault, with more granular access controls than Ansible Vault. It takes its inspiration from HasiCorp Vault, but with a much reduced feature set. The vault itself is encrypted using XChaCha20-Poly1305 with a cryptographically secure 32 byte random key, which provides 256-bit encryption (post-quantum secure). User credentials are stored within the vault using the Argon2id password hashing function where `t=8`, `m=32768` and `p=4`. Alongside standard user/password credentials it also supports secure LDAP to authenticate users.
 
-JinjaFx Vault uses the concept of namespaces, which contain variables that can hold arbituary data (i.e. strings, numbers, arrays, lists, etc). Users are granted read/write or read-only access to namespaces to provide granular role based access control. All access to the vault is via a HTTP REST API, with the preference being via TLS (1.2 and 1.3 are supported with PQC algorithms) unless you are placing a TLS based proxy in front of it (e.g. `haproxy` or `nginx`).
+JinjaFx Vault uses the concept of namespaces, which contain variables that can hold arbituary data (i.e. strings, numbers, arrays, lists, etc). Users are granted read/write or read-only access to namespaces to provide granular role based access control. All access to the vault is via a HTTP REST API, with the preference being via TLS unless you are placing a TLS based proxy in front of it (e.g. `haproxy` or `nginx`).
 
 ### Usage
 
@@ -182,7 +182,7 @@ The REST API isn't currently considered stable, so there might be changes to the
 }
 ```
 
-**Response Body (200 OK):**
+**Example Response Body (200 OK):**
 ```json
 {
   "token": "6b5ee43f-8b0f-4189-9d65-d7e9bf4534da"
@@ -221,7 +221,7 @@ The REST API isn't currently considered stable, so there might be changes to the
 - Admin
 - User
 
-**Response Body (200 OK):**
+**Example Response Body (200 OK):**
 ```json
 {
   "user": "root",
@@ -244,7 +244,7 @@ The REST API isn't currently considered stable, so there might be changes to the
 **Required Roles:**
 - Admin
 
-**Response Body (200 OK):**
+**Example Response Body (200 OK):**
 ```json
 {
   "2026-08-24T12:44:00.925439627Z": {
@@ -286,7 +286,7 @@ The REST API isn't currently considered stable, so there might be changes to the
 **Required Roles:**
 - Admin
 
-**Response Body (200 OK):**
+**Example Response Body (200 OK):**
 ```json
 {
   "<profile>": {
@@ -391,7 +391,7 @@ The REST API isn't currently considered stable, so there might be changes to the
 **Required Roles:**
 - Admin
 
-**Response Body (200 OK):**
+**Example Response Body (200 OK):**
 ```json
 {
   "root": {
@@ -599,7 +599,7 @@ The REST API isn't currently considered stable, so there might be changes to the
 **Required Roles:**
 - Admin
 
-**Response Body (200 OK):**
+**Example Response Body (200 OK):**
 ```json
 {
   "<namespace1>": "<permission>",
@@ -688,7 +688,7 @@ The REST API isn't currently considered stable, so there might be changes to the
 **Required Roles:**
 - User
 
-**Response Body (200 OK):**
+**Example Response Body (200 OK):**
 ```json
 {
   "data": <value>
@@ -713,7 +713,7 @@ The REST API isn't currently considered stable, so there might be changes to the
 **Required Roles:**
 - User
 
-**Response Body (200 OK):**
+**Example Response Body (200 OK):**
 ```json
 {
   "<variable1>": {
