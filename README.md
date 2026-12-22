@@ -148,6 +148,9 @@ The REST API isn't currently considered stable, so there might be changes to the
 - <a href="#create_ldap_profile">Create LDAP User Profile</a>
 - <a href="#update_ldap_profile">Update LDAP User Profile</a>
 - <a href="#delete_profile">Delete User Profile</a>
+
+<hr>
+
 - <a href="#get_users">Get Users</a>
 - <a href="#create_ldap_user">Create LDAP User</a>
 - <a href="#create_userpass_user">Create UserPass User</a>
@@ -155,10 +158,16 @@ The REST API isn't currently considered stable, so there might be changes to the
 - <a href="#update_userpass_user">Update UserPass User</a>
 - <a href="#change_userpass_password">Change UserPass Password</a>
 - <a href="#delete_user">Delete User</a>
+
+<hr>
+
 - <a href="#get_namespaces">Get Namespaces</a>
 - <a href="#create_namespace">Create Namespace</a>
 - <a href="#assign_user_namespace">Assign/Remove User to/from Namespace</a>
 - <a href="#delete_namespace">Delete Namespace</a>
+
+<hr>
+
 - <a href="#get_namespace_variable">Get Namespace Variable</a>
 - <a href="#get_namespace_variables">Get Namespace Variables</a>
 - <a href="#create_namespace_variable">Create/Update Namespace Variable</a>
