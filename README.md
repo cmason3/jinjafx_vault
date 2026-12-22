@@ -114,7 +114,7 @@ export TOKEN=$(curl -sS -X POST \
   https://localhost:8443/v1/login | jq -r '.token')
 ```
 
-#### Create Variable "var1" to Namespace "default"
+#### Create Variable "var1" in Namespace "default"
 
 ```bash
 curl -sS -X POST -H "X-Vault-Token: $TOKEN" \
