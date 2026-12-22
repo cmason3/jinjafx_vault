@@ -1,13 +1,13 @@
 # JinjaFx Vault
 
-JinjaFx Vault is a Secrets Manager written in Go. It was written to accompany [JinjaFx](https://github.com/cmason3/jinjafx) to provide the ability to store credentials in a secure encrypted vault, with more granular access controls than Ansible Vault. It takes its inspiration from HasiCorp Vault, but with a much reduced feature set. The vault itself is encrypted using XChaCha20-Poly1305 with a cryptographically secure 32 byte random key, which provides 256-bit encryption. User credentials are stored within the vault using the Argon2id password hashing function where `t=8`, `m=32768` and `p=4`. Alongside standard user/password credentials it also supports secure ldap to authenticate users.
+JinjaFx Vault is a Secrets Manager written in Go. It was written to accompany [JinjaFx](https://github.com/cmason3/jinjafx) to provide the ability to store credentials in a secure encrypted vault, with more granular access controls than Ansible Vault. It takes its inspiration from HasiCorp Vault, but with a much reduced feature set. The vault itself is encrypted using XChaCha20-Poly1305 with a cryptographically secure 32 byte random key, which provides 256-bit encryption (post-quantum secure). User credentials are stored within the vault using the Argon2id password hashing function where `t=8`, `m=32768` and `p=4`. Alongside standard user/password credentials it also supports secure LDAP to authenticate users.
 
-JinjaFx Vault uses the concept of namespaces, which contain variables that can hold arbituary data (i.e. strings, numbers, arrays, lists, etc). Users are granted read/write or read-only access to namespaces to provide granular role based access control. All access to the vault is via a HTTP REST API, with the preference being via TLS unless you are placing a TLS based proxy in front of it (e.g. HAProxy or NGINX).
+JinjaFx Vault uses the concept of namespaces, which contain variables that can hold arbituary data (i.e. strings, numbers, arrays, lists, etc). Users are granted read/write or read-only access to namespaces to provide granular role based access control. All access to the vault is via a HTTP REST API, with the preference being via TLS unless you are placing a TLS based proxy in front of it (e.g. `haproxy` or `nginx`).
 
 ### Usage
 
 ```
-./jinjafx_vault <action> [options]
+jinjafx_vault <action> [options]
 
 Actions:
   -i[nit] <jinjafx.vault>       Initialise New Vault
@@ -37,17 +37,18 @@ Environment Variables:
 The following commands will install JinjaFx Vault as a system service listening on `https://localhost:8443`.
 
 ```
-./jinjafx_vault -init <jinjafx.vault>
+jinjafx_vault -init <jinjafx.vault>
 ```
 
-```
+```ini
 sudo tee /etc/systemd/system/jinjafx_vault.service >/dev/null <<-EOF
 [Unit]
 Description=JinjaFx Vault
 
 [Service]
 Environment="JFX_VAULT_KEY=<KEY>"
-ExecStart=/usr/local/bin/jinjafx_vault -serve <jinjafx.vault> -tls -tls.crt <vault.crt> -tls.key <vault.key> -webui -hsts
+ExecStart=/usr/local/bin/jinjafx_vault -serve <jinjafx.vault> \
+  -tls -tls.crt <vault.crt> -tls.key <vault.key> -webui -hsts
 Restart=on-success
 
 [Install]
@@ -71,42 +72,61 @@ JinjaFx uses roles when defining users - the "admin" role is used to add/delete 
 Once you have initialised a new vault and are serving it over HTTP or HTTPS, you can access it via the `/v1/login` method of the REST API using the "root" account.
 
 #### Login as "root"
-```
-export TOKEN=$(curl -sS -X POST -d '{ "user": "root", "password": "<password>" }' https://localhost:8443/v1/login | jq -r '.token')
+
+```bash
+export TOKEN=$(curl -sS -X POST \
+  -d '{ "user": "root", "password": "<password>" }' \
+  https://localhost:8443/v1/login | jq -r '.token')
 ```
 
 This will result in a JSON response with a token that can be used for subsequent requests using the `X-Vault-Token` header. Using the root account we can now create a regular user "user1", a namespace "default" and then give the new user read/write access to it before logging out of the root account.
 
 #### Create UserPass User "user1"
-```
-curl -sS -X POST -H "X-Vault-Token: $TOKEN" -d '{ "password": "<password>" }' https://localhost:8443/v1/user/user1/userpass
+
+```bash
+curl -sS -X POST -H "X-Vault-Token: $TOKEN" \
+  -d '{ "description": "<description>", "password": "<password>" }' \
+  https://localhost:8443/v1/user/user1/userpass
 ```
 
 #### Create Namespace "default"
-```
-curl -sS -X POST -H "X-Vault-Token: $TOKEN" https://localhost:8443/v1/namespace/default
+
+```bash
+curl -sS -X POST -H "X-Vault-Token: $TOKEN" \
+  https://localhost:8443/v1/namespace/default
 ```
 
 #### Assign User "user1" to Namespace "default" with Read/Write Permissions
-```
-curl -sS -X POST -H "X-Vault-Token: $TOKEN" https://localhost:8443/v1/user/user1/namespaces/default/rw
+
+```bash
+curl -sS -X POST -H "X-Vault-Token: $TOKEN" \
+  -d '{ "user1": "rw" }' \
+  https://localhost:8443/v1/namespace/default/users
 ```
 
 The new "user1" account can now be used to add variable "var1" to the "default" namespace and then retrieve it.
 
 #### Login as "user1"
-```
-export TOKEN=$(curl -sS -X POST -d '{ "user": "user1", "password": "<password>" }' https://localhost:8443/v1/login | jq -r '.token')
+
+```bash
+export TOKEN=$(curl -sS -X POST \
+  -d '{ "user": "user1", "password": "<password>" }' \
+  https://localhost:8443/v1/login | jq -r '.token')
 ```
 
-#### Create Variable "var1" to Namespace "default"
-```
-curl -sS -X POST -H "X-Vault-Token: $TOKEN" -d '{ "data": "value" }' https://localhost:8443/v1/data/default/var1
+#### Create Variable "var1" in Namespace "default"
+
+```bash
+curl -sS -X POST -H "X-Vault-Token: $TOKEN" \
+  -d '{ "data": "value" }' \
+  https://localhost:8443/v1/data/default/var1
 ```
 
 #### Get Variable "var1" from Namespace "default"
-```
-curl -sS -X GET -H "X-Vault-Token: $TOKEN" https://localhost:8443/v1/data/default/var1
+
+```bash
+curl -sS -X GET -H "X-Vault-Token: $TOKEN" \
+  https://localhost:8443/v1/data/default/var1
 ```
 
 If you are accessing JinjaFx Vault from a JinjaFx template then you can use the `lookup("jinjafx_vault", ...)` lookup function to access namespace variables - details are located at https://github.com/cmason3/jinjafx/tree/main#jinjafx-vault
@@ -115,950 +135,690 @@ There is also a JinjaFx Vault Ansible role that provides a similar `jinjafx_vaul
 
 ### REST API Methods
 
-<details>
- <summary><b>Get Audit Log</b><br />&nbsp;&nbsp;&nbsp;&nbsp;<code>GET</code> <code><b>/v1/audit</b></code></summary>
+The REST API isn't currently considered stable, so there might be changes to the public API whilst new features are added. This message will be removed once it is considered stable and no further changes are expected to the API.
 
- #### Required Roles
- - admin
-
- #### Required Headers
- - X-Vault-Token
-
- #### Response Codes
- | Code | Response |
- | :-: | :-- |
- | 200 | OK |
- | 401 | Not Logged In |
- | 403 | Insufficient Privileges |
- | 418 | User Password Expired |
-
- #### Example Request
- ```
- curl -sS -X GET -H "X-Vault-Token: $TOKEN" https://localhost:8443/v1/audit
- ```
-
- #### Example Response
- ```json
- {
-   "2026-08-24T12:44:00.925439627Z": {
-     "user": "system",
-     "address": "local",
-     "message": "Vault Initialised"
-   },
-   "2026-08-24T12:46:33.183923586Z": {
-     "user": "root",
-     "address": "127.0.0.1",
-     "message": "Created UserPass User '<user>'"
-   },
-   "2026-08-24T14:09:39.32707299Z": {
-     "user": "root",
-     "address": "127.0.0.1",
-     "message": "Created Namespace '<namespace>'"
-   },
-   "2026-08-24T14:10:57.545217863Z": {
-     "user": "root",
-     "address": "127.0.0.1",
-     "message": "Assigned User '<user>' to Namespace '<namespace>' as 'rw'"
-   }
- }
- ```
- <hr>
-
-</details>
-
-<details>
- <summary><b>Who Am I?</b><br />&nbsp;&nbsp;&nbsp;&nbsp;<code>GET</code> <code><b>/v1/whoami</b></code></summary>
-
- #### Required Roles
- - admin
- - user
-
- #### Required Headers
- - X-Vault-Token
-
- #### Response Codes
- | Code | Response |
- | :-: | :-- |
- | 200 | OK |
- | 401 | Not Logged In |
- | 418 | User Password Expired |
-
- #### Example Request
- ```
- curl -sS -X GET -H "X-Vault-Token: $TOKEN" https://localhost:8443/v1/whoami
- ```
-
- #### Example Response
- ```json
- {
-   "user": "root",
-   "roles": ["admin"]
- }
- ```
- <hr>
-
-</details>
-
-<details>
- <summary><b>Get User Profiles</b><br />&nbsp;&nbsp;&nbsp;&nbsp;<code>GET</code> <code><b>/v1/profiles</b></code></summary>
-
- #### Required Roles
- - admin
-
- #### Required Headers
- - X-Vault-Token
-
- #### Response Codes
- | Code | Response |
- | :-: | :-- |
- | 200 | OK |
- | 401 | Not Logged In |
- | 403 | Insufficient Privileges |
- | 418 | User Password Expired |
-
- #### Example Request
- ```
- curl -sS -X GET -H "X-Vault-Token: $TOKEN" https://localhost:8443/v1/profiles
- ```
-
- #### Example Response
- ```json
- {
-   "<profile>": {
-     "profile_type": "ldap",
-     "ldap_server": "<ldap_server>",
-     "ldap_domain": "<ldap_domain>"
-   }
- }
- ```
- <hr>
-
-</details>
-
-<details>
- <summary><b>Get Users</b><br />&nbsp;&nbsp;&nbsp;&nbsp;<code>GET</code> <code><b>/v1/users</b></code></summary>
-
- #### Required Roles
- - admin
-
- #### Required Headers
- - X-Vault-Token
-
- #### Response Codes
- | Code | Response |
- | :-: | :-- |
- | 200 | OK |
- | 401 | Not Logged In |
- | 403 | Insufficient Privileges |
- | 418 | User Password Expired |
-
- #### Example Request
- ```
- curl -sS -X GET -H "X-Vault-Token: $TOKEN" https://localhost:8443/v1/users
- ```
-
- #### Example Response
- ```json
- {
-   "root": {
-     "roles": [
-       "admin"
-     ],
-     "password": "<password hash>",
-     "namespaces": null
-   },
-   "<user>": {
-     "roles": [
-       "user"
-     ],
-     "password": "<password hash>",
-     "namespaces": {
-       "default": "rw"
-     }
-   }
- }
- ```
- <hr>
-
-</details>
-
-<details>
- <summary><b>Get Namespaces</b><br />&nbsp;&nbsp;&nbsp;&nbsp;<code>GET</code> <code><b>/v1/namespaces</b></code></summary>
-
- #### Required Roles
- - admin (All Namespaces)
- - user (User Assigned Namespaces)
-
- #### Required Headers
- - X-Vault-Token
-
- #### Response Codes
- | Code | Response |
- | :-: | :-- |
- | 200 | OK |
- | 401 | Not Logged In |
- | 418 | User Password Expired |
-
- #### Example Request
- ```
- curl -sS -X GET -H "X-Vault-Token: $TOKEN" https://localhost:8443/v1/namespaces
- ```
-
- #### Example Response (Permissions: "na" = No Access, "ro" = Read-Only, "rw" = Read/Write)
- ```json
- {
-   "<namespace1>": "<permission>",
-   "<namespace2>": "<permission>",
-   ...
- }
- ```
- <hr>
-
-</details>
-
-<details>
- <summary><b>Get Namespace Variable(s)</b><br />&nbsp;&nbsp;&nbsp;&nbsp;<code>GET</code> <code><b>/v1/data/&lt;namespace&gt;[/&lt;variable&gt;]</b></code>   </summary>
-
- #### Required Roles
- - user
-
- #### Required Headers
- - X-Vault-Token
-
- #### Valid Keys
- - namespace - `^[a-z][a-z0-9_:-]*$`
- - variable - `^[a-z][a-z0-9_]*$`
-
- #### Response Codes
- | Code | Response |
- | :-: | :-- |
- | 200 | OK |
- | 401 | Not Logged In |
- | 403 | Insufficient Privileges |
- | 404 | Variable Not Found |
- | 418 | User Password Expired |
-
- #### Example Request (Single Variable)
- ```
- curl -sS -X GET -H "X-Vault-Token: $TOKEN" https://localhost:8443/v1/data/<namespace>/<variable>
- ```
-
- #### Example Response (Single Variable)
- ```json
- {
-   "data": <value>
- }
- ```
-
- #### Example Request (All Variables)
- ```
- curl -sS -X GET -H "X-Vault-Token: $TOKEN" https://localhost:8443/v1/data/<namespace>
- ```
-
- #### Example Response (All Variables)
- ```json
- {
-   "<variable1>": {
-     "data": <value>
-   },
-   "<variable2>": {
-     "data": <value>
-   },
-   ...
- }
- ```
-
-</details>
+- <a href="#login">Login to Vault</a>
+- <a href="#logout">Logout from Vault</a>
 
 <hr>
 
-<details>
- <summary><b>Login to Vault</b><br />&nbsp;&nbsp;&nbsp;&nbsp;<code>POST</code> <code><b>/v1/login</b></code></summary>
-
- #### Required Roles
- - admin
- - user
-
- #### Required Data
- ```json
- {
-   "user": "<user>",
-   "password": "<password>"
- }
- ```
-
- #### Response Codes
- | Code | Response |
- | :-: | :-- |
- | 200 | Logged In |
- | 400 | Bad Request |
- | 401 | User Authentication Failed / User Disabled |
- | 429 | Too Many Failed Attempts (3 in 15m) |
-
- #### Example Request
- ```
- curl -sS -X POST -d '{ "user": "<user>", "password": "<password>" }' https://localhost:8443/v1/login
- ```
-
- #### Example Response
- ```json
- {
-   "token": "6b5ee43f-8b0f-4189-9d65-d7e9bf4534da"
- }
- ```
- <hr>
-
-</details>
-
-<details>
- <summary><b>Logout from Vault</b><br />&nbsp;&nbsp;&nbsp;&nbsp;<code>POST</code> <code><b>/v1/logout</b></code></summary>
-
- #### Required Roles
- - admin
- - user
-
- #### Required Headers
- - X-Vault-Token
-
- #### Response Codes
- | Code | Response |
- | :-: | :-- |
- | 204 | Logged Out |
- | 401 | Not Logged In |
-
- #### Example Request
- ```
- curl -sS -X POST -H "X-Vault-Token: $TOKEN" https://localhost:8443/v1/logout
- ```
- <hr>
-
-</details>
-
-<details>
- <summary><b>Change Password for UserPass User</b><br />&nbsp;&nbsp;&nbsp;&nbsp;<code>POST</code> <code><b>/v1/chpass</b></code></summary>
-
- #### Required Roles
- - admin
- - user
-
- #### Required Headers
- - X-Vault-Token
-
- #### Required Data
- ```json
- {
-   "old_password": "<old password>"
-   "password": "<new password>"
- }
- ```
-
- #### Response Codes
- | Code | Response |
- | :-: | :-- |
- | 204 | Password Updated |
- | 400 | Bad Request / Password Verification Failed |
- | 401 | Not Logged In / User Authentication Failed |
-
- #### Example Request
- ```
- curl -sS -X POST -H "X-Vault-Token: $TOKEN" -d '{ "old_password": "<old password>", "password": "<password>" }' https://localhost:8443/v1/chpass
- ```
- <hr>
-
-</details>
-
-<details>
- <summary><b>Create or Update LDAP Profile</b><br />&nbsp;&nbsp;&nbsp;&nbsp;<code>POST</code> <code><b>/v1/profile/&lt;profile&gt;/ldap</b></code></summary>
-
- #### Required Roles
- - admin
-
- #### Required Headers
- - X-Vault-Token
-
- #### Valid Keys
- - profile - `^[a-z][a-z0-9_]*$`
-
- #### Required Data
- ```json
- {
-   "ldap_server": "<ldap_server>",
-   "ldap_domain": "<ldap_domain>"
- }
- ```
-
- #### Response Codes
- | Code | Response |
- | :-: | :-- |
- | 201 | User Profile Created |
- | 204 | User Profile Modified |
- | 304 | User Profile Not Modified |
- | 400 | Bad Request / Invalid Profile Name |
- | 401 | Not Logged In |
- | 403 | Insufficient Privileges |
- | 418 | User Password Expired |
-
- #### Example Request
- ```
- curl -sS -X POST -H "X-Vault-Token: $TOKEN" -d '{ "ldap_server": "<ldap_server>", "ldap_domain": "<ldap_domain>" }' https://localhost:8443/v1/profile/<profile>/ldap
- ```
- <hr>
-
-</details>
-
-<details>
- <summary><b>Create or Update UserPass User</b><br />&nbsp;&nbsp;&nbsp;&nbsp;<code>POST</code> <code><b>/v1/user/&lt;user&gt;/userpass</b></code></summary>
-
- #### Required Roles
- - admin
-
- #### Required Headers
- - X-Vault-Token
-
- #### Valid Keys
- - user - `^[a-z][a-z0-9_]*$`
-
- #### Required Data
- ```json
- {
-   "description": "<description>",
-   "password": "<password>"
- }
- ```
-
- #### Response Codes
- | Code | Response |
- | :-: | :-- |
- | 201 | User Created |
- | 204 | User Modified |
- | 304 | User Not Modified |
- | 400 | Bad Request / User Profile Mismatch |
- | 401 | Not Logged In |
- | 403 | Insufficient Privileges |
- | 418 | User Password Expired |
-
- #### Example Request
- ```
- curl -sS -X POST -H "X-Vault-Token: $TOKEN" -d '{ "description": "<description>", "password": "<password>" }' https://localhost:8443/v1/user/<user>/userpass
- ```
- <hr>
-
-</details>
-
-<details>
- <summary><b>Create or Update LDAP User</b><br />&nbsp;&nbsp;&nbsp;&nbsp;<code>POST</code> <code><b>/v1/user/&lt;user&gt;/&lt;profile&gt;</b></code></summary>
-
- #### Required Roles
- - admin
-
- #### Required Headers
- - X-Vault-Token
-
- #### Valid Keys
- - user - `^[a-z][a-z0-9_]*$`
- - profile - `^[a-z][a-z0-9_]*$`
-
- #### Required Data
- ```json
- {
-   "description": "<description>"
- }
- ```
-
- #### Response Codes
- | Code | Response |
- | :-: | :-- |
- | 201 | User Created |
- | 204 | User Modified |
- | 304 | User Not Modified |
- | 400 | Bad Request / User Profile Mismatch |
- | 401 | Not Logged In |
- | 403 | Insufficient Privileges |
- | 404 | User Profile Not Found |
- | 418 | User Password Expired |
-
- #### Example Request
- ```
- curl -sS -X POST -H "X-Vault-Token: $TOKEN" -d '{ "description": "<description>" }' https://localhost:8443/v1/user/<user>/<profile>
- ```
- <hr>
-
-</details>
-
-<details>
- <summary><b>Set Expiration for UserPass User</b><br />&nbsp;&nbsp;&nbsp;&nbsp;<code>POST</code> <code><b>/v1/user/&lt;user&gt;/chage/&lt;duration&gt;</b></code></summary>
-
- #### Required Roles
- - admin
-
- #### Required Headers
- - X-Vault-Token
-
- #### Valid Keys
- - user - `^[a-z][a-z0-9_]*$`
- - duration - `^[1-9][0-9]*(hr|dy|wk|mh|yr)$`
-
- #### Response Codes
- | Code | Response |
- | :-: | :-- |
- | 204 | User Expiry Information Updated |
- | 304 | User Not Modified |
- | 400 | Not UserPass User |
- | 403 | Insufficient Privileges |
- | 404 | User Not Found |
- | 418 | User Password Expired |
-
- #### Example Request (Password Expires in 3 Months)
- ```
- curl -sS -X POST -H "X-Vault-Token: $TOKEN" https://localhost:8443/v1/user/<user>/chage/3mh
- ```
- <hr>
-
-</details>
-
-<details>
- <summary><b>Force Password Change for UserPass User</b><br />&nbsp;&nbsp;&nbsp;&nbsp;<code>POST</code> <code><b>/v1/user/&lt;user&gt;/expired</b></code></summary>
-
- #### Required Roles
- - admin
-
- #### Required Headers
- - X-Vault-Token
-
- #### Valid Keys
- - user - `^[a-z][a-z0-9_]*$`
-
- #### Response Codes
- | Code | Response |
- | :-: | :-- |
- | 204 | OK |
- | 304 | User Not Modified |
- | 400 | Not UserPass User |
- | 401 | Not Logged In |
- | 403 | Permission Denied / Insufficient Privileges |
- | 404 | User Not Found |
- | 418 | User Password Expired |
-
- #### Example Request
- ```
- curl -sS -X POST -H "X-Vault-Token: $TOKEN" https://localhost:8443/v1/user/<user>/expired
- ```
- <hr>
-
-</details>
-
-<details>
- <summary><b>Disable User</b><br />&nbsp;&nbsp;&nbsp;&nbsp;<code>POST</code> <code><b>/v1/user/&lt;user&gt;/disabled</b></code></summary>
-
- #### Required Roles
- - admin
-
- #### Required Headers
- - X-Vault-Token
-
- #### Valid Keys
- - user - `^[a-z][a-z0-9_]*$`
-
- #### Response Codes
- | Code | Response |
- | :-: | :-- |
- | 204 | User Disabled |
- | 304 | User Not Modified |
- | 401 | Not Logged In |
- | 403 | Insufficient Privileges |
- | 404 | User Not Found |
- | 418 | User Password Expired |
-
- #### Example Request
- ```
- curl -sS -X POST -H "X-Vault-Token: $TOKEN" https://localhost:8443/v1/user/<user>/disabled
- ```
- <hr>
-
-</details>
-
-<details>
- <summary><b>Assign Role to User</b><br />&nbsp;&nbsp;&nbsp;&nbsp;<code>POST</code> <code><b>/v1/user/&lt;user&gt;/roles/(admin|user)</b></code></summary>
-
- #### Required Roles
- - admin
-
- #### Required Headers
- - X-Vault-Token
-
- #### Valid Keys
- - user - `^[a-z][a-z0-9_]*$`
-
- #### Response Codes
- | Code | Response |
- | :-: | :-- |
- | 204 | Role Assigned |
- | 304 | User Not Modified |
- | 401 | Not Logged In |
- | 403 | Insufficient Privileges / Permission Denied |
- | 404 | User Not Found |
- | 418 | User Password Expired |
-
- #### Example Request (Assign Admin Role)
- ```
- curl -sS -X POST -H "X-Vault-Token: $TOKEN" https://localhost:8443/v1/user/<user>/roles/admin
- ```
- <hr>
-
-</details>
-
-<details>
- <summary><b>Create Namespace</b><br />&nbsp;&nbsp;&nbsp;&nbsp;<code>POST</code> <code><b>/v1/namespace/&lt;namespace&gt;</b></code></summary>
-
- #### Required Roles
- - admin
-
- #### Required Headers
- - X-Vault-Token
-
- #### Valid Keys
- - namespace - `^[a-z][a-z0-9_:-]*$`
-
- #### Response Codes
- | Code | Response |
- | :-: | :-- |
- | 201 | Namespace Created |
- | 401 | Not Logged In |
- | 403 | Insufficient Privileges |
- | 409 | Namespace Already Exists |
- | 418 | User Password Expired |
-
- #### Example Request
- ```
- curl -sS -X POST -H "X-Vault-Token: $TOKEN" https://localhost:8443/v1/namespaces/<namespace>
- ```
- <hr>
-
-</details>
-
-<details>
- <summary><b>Assign User to Namespace</b><br />&nbsp;&nbsp;&nbsp;&nbsp;<code>POST</code> <code><b>/v1/user/&lt;user&gt;/namespaces/&lt;namespace&gt;/(ro|rw)</b></code></summary>
-
- #### Required Roles
- - admin
-
- #### Required Headers
- - X-Vault-Token
-
- #### Valid Keys
- - namespace - `^[a-z][a-z0-9_:-]*$`
- - user - `^[a-z][a-z0-9_]*$`
-
- #### Response Codes
- | Code | Response |
- | :-: | :-- |
- | 204 | Namespace Assigned |
- | 304 | User Not Modified |
- | 401 | Not Logged In |
- | 403 | Insufficient Privileges / Permission Denied |
- | 404 | User Not Found / Namespace Not Found |
- | 418 | User Password Expired |
-
- #### Example Request
- ```
- curl -sS -X POST -H "X-Vault-Token: $TOKEN" https://localhost:8443/v1/user/<user>/namespaces/<namespace>/rw
- ```
- <hr>
-
-</details>
-
-<details>
- <summary><b>Create or Update Namespace Variable(s)</b><br />&nbsp;&nbsp;&nbsp;&nbsp;<code>POST</code> <code><b>/v1/data/&lt;namespace&gt;[/&lt;variable&gt;]</b></code></summary>
-
- #### Required Roles
- - user
-
- #### Required Headers
- - X-Vault-Token
-
- #### Valid Keys
- - namespace - `^[a-z][a-z0-9_:-]*$`
- - variable - `^[a-z][a-z0-9_]*$`
-
- #### Required Data (Single Variable)
- ```json
- {
-   "data": <value>
- }
- ```
-
- #### Required Data (Multiple Variables)
- ```json
- {
-   "<variable1>": {
-     "data": <value>
-   },
-   "<variable2>": {
-     "data": <value>
-   },
-   ...
- }
- ```
-
- #### Response Codes
- | Code | Response |
- | :-: | :-- |
- | 204 | Variable(s) Updated |
- | 400 | Bad Request |
- | 401 | Not Logged In |
- | 403 | Insufficient Privileges |
- | 418 | User Password Expired |
-
- #### Example Request (Single Variable)
- ```
- curl -sS -X POST -H "X-Vault-Token: $TOKEN" -d '{ "data": "<value>" }' https://localhost:8443/v1/data/<namespace>/<variable>
- ```
-
- #### Example Request (Multiple Variables)
- ```
- curl -sS -X POST -H "X-Vault-Token: $TOKEN" -d '{ "<variable1>": { "data": "<value>" }}' https://localhost:8443/v1/data/<namespace>
- ```
-
-</details>
+- <a href="#whoami">Who Am I?</a>
+- <a href="#get_audit">Get Audit Log</a>
 
 <hr>
 
-<details>
- <summary><b>Delete User</b><br />&nbsp;&nbsp;&nbsp;&nbsp;<code>DELETE</code> <code><b>/v1/user/&lt;user&gt;</b></code></summary>
+- <a href="#get_profiles">Get User Profiles</a>
+- <a href="#create_ldap_profile">Create LDAP User Profile</a>
+- <a href="#update_ldap_profile">Update LDAP User Profile</a>
+- <a href="#delete_profile">Delete User Profile</a>
 
- #### Required Roles
- - admin
+<hr>
 
- #### Required Headers
- - X-Vault-Token
+- <a href="#get_users">Get Users</a>
+- <a href="#create_ldap_user">Create LDAP User</a>
+- <a href="#create_userpass_user">Create UserPass User</a>
+- <a href="#update_ldap_user">Update LDAP User</a>
+- <a href="#update_userpass_user">Update UserPass User</a>
+- <a href="#change_userpass_password">Change UserPass Password</a>
+- <a href="#delete_user">Delete User</a>
 
- #### Valid Keys
- - user - `^[a-z][a-z0-9_]*$`
+<hr>
 
- #### Response Codes
- | Code | Response |
- | :-: | :-- |
- | 204 | User Deleted |
- | 401 | Not Logged In |
- | 403 | Insufficient Privileges / Permission Denied |
- | 404 | User Not Found |
- | 418 | User Password Expired |
+- <a href="#get_namespaces">Get Namespaces</a>
+- <a href="#create_namespace">Create Namespace</a>
+- <a href="#assign_user_namespace">Assign/Remove User to/from Namespace</a>
+- <a href="#delete_namespace">Delete Namespace</a>
 
- #### Example Request
- ```
- curl -sS -X DELETE -H "X-Vault-Token: $TOKEN" https://localhost:8443/v1/user/<user>
- ```
- <hr>
+<hr>
 
-</details>
+- <a href="#get_namespace_variable">Get Namespace Variable</a>
+- <a href="#get_namespace_variables">Get Namespace Variables</a>
+- <a href="#create_namespace_variable">Create/Update Namespace Variable</a>
+- <a href="#create_namespace_variables">Create/Update Namespace Variables</a>
+- <a href="#delete_namespace_variable">Delete Namespace Variable</a>
 
-<details>
- <summary><b>Delete User Profile</b><br />&nbsp;&nbsp;&nbsp;&nbsp;<code>DELETE</code> <code><b>/v1/profile/&lt;profile&gt;</b></code></summary>
+<hr>
 
- #### Required Roles
- - admin
+<a name="login"></a>
+:large_orange_diamond: **Login to Vault** `POST /v1/login`
 
- #### Required Headers
- - X-Vault-Token
+**Required Roles:**
+- Admin
+- User
 
- #### Valid Keys
- - profile - `^[a-z][a-z0-9_]*$`
+**Request Schema:**
+```json
+{
+  "required": ["user", "password"],
+  "properties": {
+    "user": { "type": "string" },
+    "password": { "type": "string" }
+  }
+}
+```
 
- #### Response Codes
- | Code | Response |
- | :-: | :-- |
- | 204 | User Profile Deleted |
- | 401 | Not Logged In |
- | 403 | Insufficient Privileges / Permission Denied |
- | 404 | User Profile Not Found / User Profile In Use |
- | 418 | User Password Expired |
+**Example Response (200 OK):**
+```json
+{
+  "token": "6b5ee43f-8b0f-4189-9d65-d7e9bf4534da"
+}
+```
 
- #### Example Request
- ```
- curl -sS -X DELETE -H "X-Vault-Token: $TOKEN" https://localhost:8443/v1/profile/<profile>
- ```
- <hr>
+**Response Codes:**
+| Code | Response |
+| :-: | :-- |
+| 200 | OK (Logged In) |
+| 400 | Bad Request |
+| 401 | User Authentication Failed<br />User Disabled |
+| 429 | Too Many Failed Attempts |
 
-</details>
+<hr>
 
-<details>
- <summary><b>Clear Expiration for UserPass User</b><br />&nbsp;&nbsp;&nbsp;&nbsp;<code>DELETE</code> <code><b>/v1/user/&lt;user&gt;/chage</b></code></summary>
+<a name="logout"></a>
+:large_orange_diamond: **Logout from Vault** `POST /v1/logout`
 
- #### Required Roles
- - admin
+**Required Roles:**
+- Admin
+- User
 
- #### Required Headers
- - X-Vault-Token
+**Response Codes:**
+| Code | Response |
+| :-: | :-- |
+| 200 | OK (Logged Out) |
+| 401 | Not Logged In |
 
- #### Valid Keys
- - user - `^[a-z][a-z0-9_]*$`
+<hr>
 
- #### Response Codes
- | Code | Response |
- | :-: | :-- |
- | 204 | User Expiry Information Updated |
- | 304 | User Not Modified |
- | 400 | Not UserPass User |
- | 403 | Insufficient Privileges |
- | 404 | User Not Found |
- | 418 | User Password Expired |
+<a name="whoami"></a>
+:large_orange_diamond: **Who Am I?** `GET /v1/whoami`
 
- #### Example Request
- ```
- curl -sS -X DELETE -H "X-Vault-Token: $TOKEN" https://localhost:8443/v1/user/<user>/chage
- ```
- <hr>
+**Required Roles:**
+- Admin
+- User
 
-</details>
+**Example Response (200 OK):**
+```json
+{
+  "user": "root",
+  "roles": ["admin"]
+}
+```
 
-<details>
- <summary><b>Enable User</b><br />&nbsp;&nbsp;&nbsp;&nbsp;<code>DELETE</code> <code><b>/v1/user/&lt;user&gt;/disabled</b></code></summary>
+**Response Codes:**
+| Code | Response |
+| :-: | :-- |
+| 200 | OK |
+| 401 | Not Logged In |
+| 418 | User Password Expired - Password Change Required |
 
- #### Required Roles
- - admin
+<hr>
 
- #### Required Headers
- - X-Vault-Token
+<a name="get_audit"></a>
+:large_orange_diamond: **Get Audit Log** `GET /v1/audit`
 
- #### Valid Keys
- - user - `^[a-z][a-z0-9_]*$`
+**Required Roles:**
+- Admin
 
- #### Response Codes
- | Code | Response |
- | :-: | :-- |
- | 204 | User Enanbled |
- | 304 | User Not Modified |
- | 401 | Not Logged In |
- | 403 | Insufficient Privileges |
- | 404 | User Not Found |
- | 418 | User Password Expired |
+**Example Response (200 OK):**
+```json
+{
+  "2026-08-24T12:44:00.925439627Z": {
+    "user": "system",
+    "address": "local",
+    "message": "Vault Initialised"
+  },
+  "2026-08-24T12:46:33.183923586Z": {
+    "user": "root",
+    "address": "127.0.0.1",
+    "message": "Created UserPass User '<user>'"
+  },
+  "2026-08-24T14:09:39.32707299Z": {
+    "user": "root",
+    "address": "127.0.0.1",
+    "message": "Created Namespace '<namespace>'"
+  },
+  "2026-08-24T14:10:57.545217863Z": {
+    "user": "root",
+    "address": "127.0.0.1",
+    "message": "Assigned User '<user>' to Namespace '<namespace>' as 'rw'"
+  }
+}
+```
 
- #### Example Request
- ```
- curl -sS -X DELETE -H "X-Vault-Token: $TOKEN" https://localhost:8443/v1/user/<user>/disabled
- ```
- <hr>
+**Response Codes:**
+| Code | Response |
+| :-: | :-- |
+| 200 | OK |
+| 401 | Not Logged In |
+| 403 | Insufficient Privileges |
+| 418 | User Password Expired - Password Change Required |
 
-</details>
+<hr>
 
-<details>
- <summary><b>Remove Role from User</b><br />&nbsp;&nbsp;&nbsp;&nbsp;<code>DELETE</code> <code><b>/v1/user/&lt;user&gt;/roles/(admin|user)</b></code></summary>
+<a name="get_profiles"></a>
+:large_orange_diamond: **Get User Profiles** `GET /v1/profiles`
 
- #### Required Roles
- - admin
+**Required Roles:**
+- Admin
 
- #### Required Headers
- - X-Vault-Token
+**Example Response (200 OK):**
+```json
+{
+  "<profile>": {
+    "profile_type": "ldap",
+    "ldap_server": "<ldap_server>",
+    "ldap_domain": "<ldap_domain>"
+  }
+}
+```
 
- #### Valid Keys
- - user - `^[a-z][a-z0-9_]*$`
+**Response Codes:**
+| Code | Response |
+| :-: | :-- |
+| 200 | OK |
+| 401 | Not Logged In |
+| 403 | Insufficient Privileges |
+| 418 | User Password Expired - Password Change Required |
 
- #### Response Codes
- | Code | Response |
- | :-: | :-- |
- | 204 | Role Removed |
- | 400 | Not Enough Roles Left |
- | 401 | Not Logged In |
- | 403 | Insufficient Privileges / Permission Denied |
- | 404 | User Not Found / Role Not Found |
- | 418 | User Password Expired |
+<hr>
 
- #### Example Request (Remove Admin Role)
- ```
- curl -sS -X DELETE -H "X-Vault-Token: $TOKEN" https://localhost:8443/v1/user/<user>/roles/admin
- ```
- <hr>
+<a name="create_ldap_profile"></a>
+:large_orange_diamond: **Create LDAP User Profile** `POST /v1/profile/<profile>/ldap`
 
-</details>
+**Required Roles:**
+- Admin
 
-<details>
- <summary><b>Delete Namespace</b><br />&nbsp;&nbsp;&nbsp;&nbsp;<code>DELETE</code> <code><b>/v1/namespace/&lt;namespace&gt;</b></code></summary>
+**Request Schema:**
+```json
+{
+  "required": ["ldap_server", "ldap_domain"],
+  "properties": {
+    "ldap_server": { "type": "string" },
+    "ldap_domain": { "type": "string" }
+  }
+}
+```
 
- #### Required Roles
- - admin
+**Response Codes:**
+| Code | Response |
+| :-: | :-- |
+| 200 | OK |
+| 400 | Bad Request<br />Invalid User Profile Name |
+| 401 | Not Logged In |
+| 403 | Insufficient Privileges<br />Permission Denied |
+| 409 | User Profile Already Exists |
+| 418 | User Password Expired - Password Change Required |
 
- #### Required Headers
- - X-Vault-Token
+<hr>
 
- #### Valid Keys
- - namespace - `^[a-z][a-z0-9_:-]*$`
+<a name="update_ldap_profile"></a>
+:large_orange_diamond: **Update LDAP User Profile** `POST /v1/profile/<profile>`
 
- #### Response Codes
- | Code | Response |
- | :-: | :-- |
- | 204 | Namespace Deleted |
- | 400 | Namespace Not Empty |
- | 401 | Not Logged In |
- | 403 | Insufficient Privileges |
- | 404 | Namespace Not Found |
- | 418 | User Password Expired |
+**Required Roles:**
+- Admin
 
- #### Example Request
- ```
- curl -sS -X DELETE -H "X-Vault-Token: $TOKEN" https://localhost:8443/v1/namespace/<namespace>
- ```
- <hr>
+**Request Schema:**
+```json
+{
+  "minProperties": 1,
+  "properties": {
+    "ldap_server": { "type": "string" },
+    "ldap_domain": { "type": "string" }
+  }
+}
+```
 
-</details>
+**Response Codes:**
+| Code | Response |
+| :-: | :-- |
+| 200 | OK |
+| 304 | User Profile Not Modified |
+| 400 | Bad Request<br />Invalid User Profile Name |
+| 401 | Not Logged In |
+| 403 | Insufficient Privileges<br />Permission Denied |
+| 404 | User Profile Not Found |
+| 418 | User Password Expired - Password Change Required |
 
-<details>
- <summary><b>Remove User from Namespace</b><br />&nbsp;&nbsp;&nbsp;&nbsp;<code>DELETE</code> <code><b>/v1/user/&lt;user&gt;/namespaces/&lt;namespace&gt;</b></code></summary>
+<hr>
 
- #### Required Roles
- - admin
+<a name="delete_profile"></a>
+:large_orange_diamond: **Delete User Profile** `DELETE /v1/profile/<profile>`
 
- #### Required Headers
- - X-Vault-Token
+**Required Roles:**
+- Admin
 
- #### Valid Keys
- - namespace - `^[a-z][a-z0-9_:-]*$`
- - user - `^[a-z][a-z0-9_]*$`
+**Response Codes:**
+| Code | Response |
+| :-: | :-- |
+| 200 | OK |
+| 400 | User Profile In Use<br />Invalid User Profile Name |
+| 401 | Not Logged In |
+| 403 | Insufficient Privileges<br />Permission Denied |
+| 404 | User Profile Not Found |
+| 418 | User Password Expired - Password Change Required |
 
- #### Response Codes
- | Code | Response |
- | :-: | :-- |
- | 204 | Namespace Removed |
- | 401 | Not Logged In |
- | 403 | Insufficient Privileges / Permission Denied |
- | 404 | User Not Found / Namespace Not Found |
- | 418 | User Password Expired |
+<hr>
 
- #### Example Request
- ```
- curl -sS -X DELETE -H "X-Vault-Token: $TOKEN" https://localhost:8443/v1/user/<user>/namespaces/<namespace>
- ```
- <hr>
+<a name="get_users"></a>
+:large_orange_diamond: **Get Users** `GET /v1/users`
 
-</details>
+**Required Roles:**
+- Admin
 
-<details>
- <summary><b>Delete Namespace Variable</b><br />&nbsp;&nbsp;&nbsp;&nbsp;<code>DELETE</code> <code><b>/v1/data/&lt;namespace&gt;/&lt;variable&gt;</b></code></summary>
+**Example Response (200 OK):**
+```json
+{
+  "root": {
+    "roles": [
+      "admin"
+    ],
+    "description": "Default Admin User",
+    "password": "<password hash>",
+    "last_changed": "2026-12-21T13:55:55.343373Z",
+    "expires": "never",
+    "profile": "userpass",
+    "disabled": false
+  }
+}
+```
 
- #### Required Roles
- - user
+**Response Codes:**
+| Code | Response |
+| :-: | :-- |
+| 200 | OK |
+| 401 | Not Logged In |
+| 403 | Insufficient Privileges |
+| 418 | User Password Expired - Password Change Required |
 
- #### Required Headers
- - X-Vault-Token
+<hr>
 
- #### Valid Keys
- - namespace - `^[a-z][a-z0-9_:-]*$`
- - variable - `^[a-z][a-z0-9_]*$`
+<a name="create_ldap_user"></a>
+:large_orange_diamond: **Create LDAP User** `POST /v1/user/<user>/<profile>`
 
- #### Response Codes
- | Code | Response |
- | :-: | :-- |
- | 204 | Variable Deleted |
- | 401 | Not Logged In |
- | 403 | Insufficient Privileges |
- | 404 | Variable Not Found |
- | 418 | User Password Expired |
+**Required Roles:**
+- Admin
 
- #### Example Request
- ```
- curl -sS -X DELETE -H "X-Vault-Token: $TOKEN" https://localhost:8443/v1/data/<namespace>/<variable>
- ```
+**Request Schema:**
+```json
+{
+  "required": ["description", "roles"],
+  "properties": {
+    "description": { "type": "string" },
+    "roles": { "type": "array", "items": { "type": "string", "enum": ["admin", "user"] }, "minItems": 1 }
+  }
+}
+```
 
-</details>
+**Response Codes:**
+| Code | Response |
+| :-: | :-- |
+| 200 | OK |
+| 400 | Bad Request<br />Invalid User Name<br />Invalid User Profile Name |
+| 401 | Not Logged In |
+| 403 | Insufficient Privileges |
+| 404 | User Profile Not Found |
+| 409 | User Already Exists |
+| 418 | User Password Expired - Password Change Required |
+
+<hr>
+
+<a name="create_userpass_user"></a>
+:large_orange_diamond: **Create UserPass User** `POST /v1/user/<user>/userpass`
+
+**Required Roles:**
+- Admin
+
+**Request Schema:**
+```json
+{
+  "required": ["description", "roles", "password"],
+  "properties": {
+    "description": { "type": "string" },
+    "roles": { "type": "array", "items": { "type": "string", "enum": ["admin", "user"] }, "minItems": 1 },
+    "password": { "type": "string" },
+    "expires": { "type": "string", "pattern": "^(?:[1-9][0-9]*(?:hr|dy|wk|mh|yr)|never)$" },
+    "expired": { "const": true }
+  }
+}
+```
+
+**Response Codes:**
+| Code | Response |
+| :-: | :-- |
+| 200 | OK |
+| 400 | Bad Request<br />Invalid User Name |
+| 401 | Not Logged In |
+| 403 | Insufficient Privileges |
+| 409 | User Already Exists |
+| 418 | User Password Expired - Password Change Required |
+
+<hr>
+
+<a name="update_ldap_user"></a>
+:large_orange_diamond: **Update LDAP User** `POST /v1/user/<user>`
+
+**Required Roles:**
+- Admin
+
+**Request Schema:**
+```json
+{
+  "minProperties": 1,
+  "properties": {
+    "description": { "type": "string" },
+    "roles": { "type": "array", "items": { "type": "string", "enum": ["admin", "user"] }, "minItems": 1 },
+    "profile": { "type": "string" },
+    "disabled": { "type": "boolean" }
+  }
+}
+```
+
+**Response Codes:**
+| Code | Response |
+| :-: | :-- |
+| 200 | OK |
+| 304 | Not Modified |
+| 400 | Bad Request<br />Invalid User Name |
+| 401 | Not Logged In |
+| 403 | Insufficient Privileges |
+| 404 | User Not Found |
+| 418 | User Password Expired - Password Change Required |
+
+<hr>
+
+<a name="update_userpass_user"></a>
+:large_orange_diamond: **Update UserPass User** `POST /v1/user/<user>`
+
+**Required Roles:**
+- Admin
+
+**Request Schema:**
+```json
+{
+  "minProperties": 1,
+  "properties": {
+    "description": { "type": "string" },
+    "roles": { "type": "array", "items": { "type": "string", "enum": ["admin", "user"] }, "minItems": 1 },
+    "password": { "type": "string" },
+    "expires": { "type": "string", "pattern": "^(?:[1-9][0-9]*(?:hr|dy|wk|mh|yr)|never)$" },
+    "disabled": { "type": "boolean" },
+    "expired": { "const": true }
+  }
+}
+```
+
+**Response Codes:**
+| Code | Response |
+| :-: | :-- |
+| 200 | OK |
+| 304 | Not Modified |
+| 400 | Bad Request<br />Invalid User Name |
+| 401 | Not Logged In |
+| 403 | Insufficient Privileges |
+| 404 | User Not Found |
+| 418 | User Password Expired - Password Change Required |
+
+<hr>
+
+<a name="change_userpass_password"></a>
+:large_orange_diamond: **Change UserPass Password** `POST /v1/chpass`
+
+**Required Roles:**
+- Admin
+- User
+
+**Request Schema:**
+```json
+{
+  "required": ["old_password", "password"],
+  "properties": {
+    "old_password": { "type": "string" },
+    "password": { "type": "string" }
+  }
+}
+```
+
+**Response Codes:**
+| Code | Response |
+| :-: | :-- |
+| 200 | OK |
+| 400 | Bad Request<br />Password Verification Failed |
+| 401 | Not Logged In |
+
+<hr>
+
+<a name="delete_user"></a>
+:large_orange_diamond: **Delete User** `DELETE /v1/user/<user>`
+
+**Required Roles:**
+- Admin
+
+**Response Codes:**
+| Code | Response |
+| :-: | :-- |
+| 200 | OK |
+| 400 | Invalid User Name |
+| 401 | Not Logged In |
+| 403 | Insufficient Privileges<br />Permission Denied |
+| 404 | User Not Found |
+| 418 | User Password Expired - Password Change Required |
+
+<hr>
+
+<a name="get_namespaces"></a>
+:large_orange_diamond: **Get Namespaces** `GET /v1/namespaces`
+
+**Required Roles:**
+- Admin
+
+**Example Response (200 OK):**
+```json
+{
+  "<namespace1>": "<permission>",
+  "<namespace2>": "<permission>"
+}
+```
+
+**Response Codes:**
+| Code | Response |
+| :-: | :-- |
+| 200 | OK |
+| 401 | Not Logged In |
+| 403 | Insufficient Privileges |
+| 418 | User Password Expired - Password Change Required |
+
+<hr>
+
+<a name="create_namespace"></a>
+:large_orange_diamond: **Create Namespace** `POST /v1/namespace/<namespace>`
+
+**Required Roles:**
+- Admin
+
+**Response Codes:**
+| Code | Response |
+| :-: | :-- |
+| 200 | OK |
+| 400 | Invalid Namespace Name |
+| 401 | Not Logged In |
+| 403 | Insufficient Privileges |
+| 409 | Namespace Already Exists |
+| 418 | User Password Expired - Password Change Required |
+
+<hr>
+
+<a name="assign_user_namespace"></a>
+:large_orange_diamond: **Assign/Remove User to/from Namespace** `POST /v1/namespace/<namespace>/users`
+
+**Required Roles:**
+- Admin
+
+**Request Schema:**
+```json
+{
+  "minProperties": 1,
+  "properties": {
+    "<user>": { "type": "string", "enum": ["rw", "ro", "none"] }
+  }
+}
+```
+
+**Response Codes:**
+| Code | Response |
+| :-: | :-- |
+| 200 | OK |
+| 304 | Not Modified |
+| 400 | Bad Request<br />Invalid Namespace Name<br />User Not Found<br />User Not in Namespace |
+| 401 | Not Logged In |
+| 403 | Insufficient Privileges<br />Permission Denied |
+| 404 | Namespace Not Found |
+| 418 | User Password Expired - Password Change Required |
+
+<hr>
+
+<a name="delete_namespace"></a>
+:large_orange_diamond: **Delete Namespace** `DELETE /v1/namespace/<namespace>`
+
+**Required Roles:**
+- Admin
+
+**Response Codes:**
+| Code | Response |
+| :-: | :-- |
+| 200 | OK |
+| 400 | Invalid Namespace Name<br />Namespace Not Empty |
+| 401 | Not Logged In |
+| 403 | Insufficient Privileges |
+| 404 | Namespace Not Found |
+| 418 | User Password Expired - Password Change Required |
+
+<hr>
+
+<a name="get_namespace_variable"></a>
+:large_orange_diamond: **Get Namespace Variable** `GET /v1/data/<namespace>/<variable>`
+
+**Required Roles:**
+- User
+
+**Example Response (200 OK):**
+```json
+{
+  "data": <value>
+}
+```
+
+**Response Codes:**
+| Code | Response |
+| :-: | :-- |
+| 200 | OK |
+| 400 | Invalid Namespace Name<br />Invalid Namespace Variable Name |
+| 401 | Not Logged In |
+| 403 | Insufficient Privileges |
+| 404 | Namespace Variable Not Found |
+| 418 | User Password Expired - Password Change Required |
+
+<hr>
+
+<a name="get_namespace_variables"></a>
+:large_orange_diamond: **Get Namespace Variables** `GET /v1/data/<namespace>`
+
+**Required Roles:**
+- User
+
+**Example Response (200 OK):**
+```json
+{
+  "<variable1>": {
+    "data": <value>
+  },
+  "<variable2>": {
+    "data": <value>
+  }
+}
+```
+
+**Response Codes:**
+| Code | Response |
+| :-: | :-- |
+| 200 | OK |
+| 400 | Invalid Namespace Name |
+| 401 | Not Logged In |
+| 403 | Insufficient Privileges |
+| 418 | User Password Expired - Password Change Required |
+
+<hr>
+
+<a name="create_namespace_variable"></a>
+:large_orange_diamond: **Create/Update Namespace Variable** `POST /v1/data/<namespace>/<variable>`
+
+**Required Roles:**
+- User
+
+**Request Schema:**
+```json
+{
+  "required": ["data"],
+  "properties": {
+    "data": { "type": ["string", "boolean", "number", "integer", "array", "object"] }
+  }
+}
+```
+
+**Response Codes:**
+| Code | Response |
+| :-: | :-- |
+| 200 | OK |
+| 400 | Bad Request<br />Invalid Namespace Name<br />Invalid Namespace Variable Name |
+| 401 | Not Logged In |
+| 403 | Insufficient Privileges |
+| 418 | User Password Expired - Password Change Required |
+
+<hr>
+
+<a name="create_namespace_variables"></a>
+:large_orange_diamond: **Create/Update Namespace Variables** `POST /v1/data/<namespace>`
+
+**Required Roles:**
+- User
+
+**Request Schema:**
+```json
+{
+  "minProperties": 1,
+  "properties": {
+    "<variable>": {
+      "data": { "type": ["string", "boolean", "number", "integer", "array", "object"] }
+    }
+  }
+}
+```
+
+**Response Codes:**
+| Code | Response |
+| :-: | :-- |
+| 200 | OK |
+| 400 | Bad Request<br />Invalid Namespace Name<br />Invalid Namespace Variable Name |
+| 401 | Not Logged In |
+| 403 | Insufficient Privileges |
+| 418 | User Password Expired - Password Change Required |
+
+<hr>
+
+<a name="delete_namespace_variable"></a>
+:large_orange_diamond: **Delete Namespace Variable** `DELETE /v1/data/<namespace>/<variable>`
+
+**Required Roles:**
+- User
+
+**Response Codes:**
+| Code | Response |
+| :-: | :-- |
+| 200 | OK |
+| 400 | Invalid Namespace Name<br />Invalid Namespace Variable Name |
+| 401 | Not Logged In |
+| 403 | Insufficient Privileges |
+| 404 | Namespace Variable Not Found |
+| 418 | User Password Expired - Password Change Required |
 
 <hr>
 

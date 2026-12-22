@@ -27,7 +27,7 @@
     document.getElementById('logout').addEventListener('click', (e) => {
       try {
         fetch('v1/logout', { method: 'POST', signal: AbortSignal.timeout(timeout) }).then((r) => {
-          if (r.status === 204) {
+          if (r.status === 200) {
             window.location.href = 'login.html';
 
           } else {
@@ -67,7 +67,7 @@
         };
 
         fetch('v1/chpass', { method: 'POST', body: JSON.stringify(request), signal: AbortSignal.timeout(timeout) }).then((r) => {
-          if (r.status === 204) {
+          if (r.status === 200) {
             window.location.href = 'login.html';
 
           } else {
