@@ -139,6 +139,9 @@ The REST API isn't currently considered stable, so there might be changes to the
 
 - <a href="#login">Login to Vault</a>
 - <a href="#logout">Logout from Vault</a>
+
+<hr>
+
 - <a href="#whoami">Who Am I?</a>
 - <a href="#get_audit">Get Audit Log</a>
 
