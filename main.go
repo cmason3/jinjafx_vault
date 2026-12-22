@@ -844,7 +844,7 @@ func apiGetHandler(w http.ResponseWriter, r *http.Request) {
             json.MarshalWrite(w, v, jsontext.WithIndent("  "), json.Deterministic(true))
 
           } else {
-            http.Error(w, "Variable Not Found", http.StatusNotFound)
+            http.Error(w, "Namespace Variable Not Found", http.StatusNotFound)
           }
         } else {
           http.Error(w, "Insufficient Privileges", http.StatusForbidden)
@@ -864,7 +864,7 @@ func apiGetHandler(w http.ResponseWriter, r *http.Request) {
           json.MarshalWrite(w, vault.Namespaces[ns], jsontext.WithIndent("  "), json.Deterministic(true))
 
         } else {
-          http.Error(w, http.StatusText(http.StatusForbidden), http.StatusForbidden)
+          http.Error(w, "Insufficient Privileges", http.StatusForbidden)
         }
       } else {
         http.Error(w, http.StatusText(http.StatusNotFound), http.StatusNotFound)
@@ -1549,7 +1549,7 @@ func apiPostHandler(w http.ResponseWriter, r *http.Request) {
           if err := json.UnmarshalRead(r.Body, &request, json.RejectUnknownMembers(true)); err == nil {
             for k := range request {
               if !rVariable.MatchString(k) {
-                http.Error(w, http.StatusText(http.StatusBadRequest), http.StatusBadRequest)
+                http.Error(w, fmt.Sprintf("Invalid Namespace Variable - Name != %s", rVariable), http.StatusBadRequest)
                 return
               }
             }
@@ -1725,7 +1725,7 @@ func apiDeleteHandler(w http.ResponseWriter, r *http.Request) {
               http.Error(w, err.Error(), http.StatusInternalServerError)
             }
           } else {
-            http.Error(w, "Variable Not Found", http.StatusNotFound)
+            http.Error(w, "Namespace Variable Not Found", http.StatusNotFound)
           }
         } else {
           http.Error(w, "Insufficient Privileges", http.StatusForbidden)

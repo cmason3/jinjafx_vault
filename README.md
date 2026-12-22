@@ -601,9 +601,7 @@ The REST API isn't currently considered stable, so there might be changes to the
 **Request Body Schema:**
 ```json
 {
-  "properties": {
-    "<user>": { "type": "string", "enum": ["rw", "ro", "none"] }
-  }
+  "<user>": { "type": "string", "enum": ["rw", "ro", "none"] }
 }
 ```
 
@@ -620,27 +618,148 @@ The REST API isn't currently considered stable, so there might be changes to the
 
 <hr>
 
+<a name="delete_namespace"></a>
+:large_orange_diamond: **Delete Namespace** `DELETE /v1/namespace/<namespace>`
 
+**Required Roles:**
+- Admin
 
+**Response Codes:**
+| Code | Response |
+| :-: | :-- |
+| 200 | OK |
+| 400 | Invalid Namespace Name<br />Namespace Not Empty |
+| 401 | Not Logged In |
+| 403 | Insufficient Privileges |
+| 404 | Namespace Not Found |
+| 418 | User Password Expired - Password Change Required |
 
+<hr>
 
+<a name="get_namespace_variable"></a>
+:large_orange_diamond: **Get Namespace Variable** `GET /v1/data/<namespace>/<variable>`
 
+**Required Roles:**
+- User
 
+**Response Body (200 OK):**
+```json
+{
+  "data": <value>
+}
+```
 
+**Response Codes:**
+| Code | Response |
+| :-: | :-- |
+| 200 | OK |
+| 400 | Invalid Namespace Name<br />Invalid Namespace Variable Name |
+| 401 | Not Logged In |
+| 403 | Insufficient Privileges |
+| 404 | Namespace Variable Not Found |
+| 418 | User Password Expired - Password Change Required |
 
+<hr>
 
+<a name="get_namespace_variables"></a>
+:large_orange_diamond: **Get Namespace Variables** `GET /v1/data/<namespace>`
 
+**Required Roles:**
+- User
 
+**Response Body (200 OK):**
+```json
+{
+  "<variable1>": {
+    "data": <value>
+  },
+  "<variable2>": {
+    "data": <value>
+  }
+}
+```
 
+**Response Codes:**
+| Code | Response |
+| :-: | :-- |
+| 200 | OK |
+| 400 | Invalid Namespace Name |
+| 401 | Not Logged In |
+| 403 | Insufficient Privileges |
+| 418 | User Password Expired - Password Change Required |
 
+<hr>
 
+<a name="create_namespace_variable"></a>
+:large_orange_diamond: **Create/Update Namespace Variable** `POST /v1/data/<namespace>/<variable>`
 
+**Required Roles:**
+- User
 
+**Request Body Schema:**
+```json
+{
+  "data": { "type": ["string", "boolean", "number", "integer", "array", "object"] }
+}
+```
 
+**Response Codes:**
+| Code | Response |
+| :-: | :-- |
+| 200 | OK |
+| 400 | Bad Request<br />Invalid Namespace Name<br />Invalid Namespace Variable Name |
+| 401 | Not Logged In |
+| 403 | Insufficient Privileges |
+| 418 | User Password Expired - Password Change Required |
 
+<hr>
 
+<a name="create_namespace_variables"></a>
+:large_orange_diamond: **Create/Update Namespace Variables** `POST /v1/data/<namespace>`
 
+**Required Roles:**
+- User
 
+**Request Body Schema:**
+```json
+{
+  "<variable1>": {
+    "data": { "type": ["string", "boolean", "number", "integer", "array", "object"] }
+  },
+  "<variable2>": {
+    "data": { "type": ["string", "boolean", "number", "integer", "array", "object"] }
+  }
+}
+```
+
+**Response Codes:**
+| Code | Response |
+| :-: | :-- |
+| 200 | OK |
+| 400 | Bad Request<br />Invalid Namespace Name<br />Invalid Namespace Variable Name |
+| 401 | Not Logged In |
+| 403 | Insufficient Privileges |
+| 418 | User Password Expired - Password Change Required |
+
+<hr>
+
+<a name="delete_namespace_variable"></a>
+:large_orange_diamond: **Delete Namespace Variable** `DELETE /v1/data/<namespace>/<variable>`
+
+**Required Roles:**
+- User
+
+**Response Codes:**
+| Code | Response |
+| :-: | :-- |
+| 200 | OK |
+| 400 | Invalid Namespace Name<br />Invalid Namespace Variable Name |
+| 401 | Not Logged In |
+| 403 | Insufficient Privileges |
+| 404 | Namespace Variable Not Found |
+| 418 | User Password Expired - Password Change Required |
+
+<hr>
 
 > [!CAUTION]
 > There are no guarantees the code in any branch will compile or work successfully at any given time - only release tags are guaranteed to successfully compile.
