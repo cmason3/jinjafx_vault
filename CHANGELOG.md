@@ -1,6 +1,6 @@
 # CHANGELOG
 
-### [v0.5.0] - In Development
+### [v0.5.0] - December 22, 2026
 - Major changes to the REST API to try and simplify it
 
 ### [v0.4.0] - December 17, 2026
