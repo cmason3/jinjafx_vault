@@ -106,10 +106,10 @@ type authToken struct {
 var authTokens = make(map[string]*authToken)
 var userRateLimits = make(map[string][]time.Time)
 
-var rUser = `[a-z][a-z0-9_]*`
-var rProfile = `[a-z][a-z0-9_]*`
-var rNamespace = `[a-z][a-z0-9_:-]*`
-var rVariable = `[a-z][a-z0-9_]*`
+var rUser = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
+var rProfile = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
+var rNamespace = regexp.MustCompile(`^[a-z][a-z0-9_:-]*$`)
+var rVariable = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
 
 var vaultFile string
 var vaultCipher cipher.AEAD
@@ -823,9 +823,18 @@ func apiGetHandler(w http.ResponseWriter, r *http.Request) {
         w.WriteHeader(http.StatusOK)
         json.MarshalWrite(w, response, jsontext.WithIndent("  "), json.Deterministic(true))
 
-      } else if m := regexp.MustCompile(`^/data/(` + rNamespace + `)/(` + rVariable + `)$`).FindStringSubmatch(r.URL.Path); m != nil { // Get Namespace Variable
+      } else if m := regexp.MustCompile(`^/data/([^/]+)/([^/]+)$`).FindStringSubmatch(r.URL.Path); m != nil { // Get Namespace Variable
         ns := strings.ToLower(m[1])
         k := strings.ToLower(m[2])
+
+        if !rNamespace.MatchString(ns) {
+          http.Error(w, fmt.Sprintf("Invalid Namespace - Name != %s", rNamespace), http.StatusBadRequest)
+          return
+
+        } else if !rVariable.MatchString(k) {
+          http.Error(w, fmt.Sprintf("Invalid Namespace Variable - Name != %s", rVariable), http.StatusBadRequest)
+          return
+        }
 
         if _, ok := vault.Users[ruser].Namespaces[ns]; ok {
           if v, ok := vault.Namespaces[ns][k]; ok {
@@ -840,8 +849,13 @@ func apiGetHandler(w http.ResponseWriter, r *http.Request) {
         } else {
           http.Error(w, "Insufficient Privileges", http.StatusForbidden)
         }
-      } else if m := regexp.MustCompile(`^/data/(` + rNamespace + `)$`).FindStringSubmatch(r.URL.Path); m != nil { // Get Namespace Variables
+      } else if m := regexp.MustCompile(`^/data/([^/]+)$`).FindStringSubmatch(r.URL.Path); m != nil { // Get Namespace Variables
         ns := strings.ToLower(m[1])
+
+        if !rNamespace.MatchString(ns) {
+          http.Error(w, fmt.Sprintf("Invalid Namespace - Name != %s", rNamespace), http.StatusBadRequest)
+          return
+        }
 
         if _, ok := vault.Users[ruser].Namespaces[ns]; ok {
           w.Header().Set("Cache-Control", "no-store")
@@ -910,8 +924,13 @@ func apiPostHandler(w http.ResponseWriter, r *http.Request) {
         http.Error(w, http.StatusText(http.StatusBadRequest), http.StatusBadRequest)
       }
     } else if !expired {
-      if m := regexp.MustCompile(`^/namespace/(` + rNamespace + `)$`).FindStringSubmatch(r.URL.Path); m != nil { // Create Namespace
+      if m := regexp.MustCompile(`^/namespace/([^/]+)$`).FindStringSubmatch(r.URL.Path); m != nil { // Create Namespace
         ns := strings.ToLower(m[1])
+
+        if !rNamespace.MatchString(ns) {
+          http.Error(w, fmt.Sprintf("Invalid Namespace - Name != %s", rNamespace), http.StatusBadRequest)
+          return
+        }
 
         if slices.Contains(vault.Users[ruser].Roles, "admin") {
           if _, ok := vault.Namespaces[ns]; !ok {
@@ -935,8 +954,13 @@ func apiPostHandler(w http.ResponseWriter, r *http.Request) {
         } else {
           http.Error(w, "Insufficient Privileges", http.StatusForbidden)
         }
-      } else if m := regexp.MustCompile(`^/namespace/(` + rNamespace + `)/users$`).FindStringSubmatch(r.URL.Path); m != nil { // Assign/Remove Users to/from Namespace
+      } else if m := regexp.MustCompile(`^/namespace/([^/]+)/users$`).FindStringSubmatch(r.URL.Path); m != nil { // Assign/Remove Users to/from Namespace
         ns := strings.ToLower(m[1])
+
+        if !rNamespace.MatchString(ns) {
+          http.Error(w, fmt.Sprintf("Invalid Namespace - Name != %s", rNamespace), http.StatusBadRequest)
+          return
+        }
 
         if slices.Contains(vault.Users[ruser].Roles, "admin") {
           if _, ok := vault.Namespaces[ns]; ok {
@@ -1018,8 +1042,13 @@ func apiPostHandler(w http.ResponseWriter, r *http.Request) {
         } else {
           http.Error(w, "Insufficient Privileges", http.StatusForbidden)
         }
-      } else if m := regexp.MustCompile(`^/profile/(` + rProfile + `)/ldap$`).FindStringSubmatch(r.URL.Path); m != nil { // Create LDAP User Profile
+      } else if m := regexp.MustCompile(`^/profile/([^/]+)/ldap$`).FindStringSubmatch(r.URL.Path); m != nil { // Create LDAP User Profile
         p := strings.ToLower(m[1])
+
+        if !rProfile.MatchString(p) {
+          http.Error(w, fmt.Sprintf("Invalid User Profile - Name != %s", rProfile), http.StatusBadRequest)
+          return
+        }
 
         if slices.Contains(vault.Users[ruser].Roles, "admin") {
           if p != "userpass" {
@@ -1064,8 +1093,13 @@ func apiPostHandler(w http.ResponseWriter, r *http.Request) {
         } else {
           http.Error(w, "Insufficient Privileges", http.StatusForbidden)
         }
-      } else if m := regexp.MustCompile(`^/profile/(` + rProfile + `)$`).FindStringSubmatch(r.URL.Path); m != nil { // Update User Profile
+      } else if m := regexp.MustCompile(`^/profile/([^/]+)$`).FindStringSubmatch(r.URL.Path); m != nil { // Update User Profile
         p := strings.ToLower(m[1])
+
+        if !rProfile.MatchString(p) {
+          http.Error(w, fmt.Sprintf("Invalid User Profile - Name != %s", rProfile), http.StatusBadRequest)
+          return
+        }
 
         if slices.Contains(vault.Users[ruser].Roles, "admin") {
           if p != "userpass" {
@@ -1127,9 +1161,18 @@ func apiPostHandler(w http.ResponseWriter, r *http.Request) {
         } else {
           http.Error(w, "Insufficient Privileges", http.StatusForbidden)
         }
-      } else if m := regexp.MustCompile(`^/user/(` + rUser + `)/(` + rProfile + `)$`).FindStringSubmatch(r.URL.Path); m != nil { // Create User
+      } else if m := regexp.MustCompile(`^/user/([^/]+)/([^/]+)$`).FindStringSubmatch(r.URL.Path); m != nil { // Create User
         u := strings.ToLower(m[1])
         p := strings.ToLower(m[2])
+
+        if !rUser.MatchString(u) {
+          http.Error(w, fmt.Sprintf("Invalid User - Name != %s", rUser), http.StatusBadRequest)
+          return
+
+        } else if !rProfile.MatchString(p) {
+          http.Error(w, fmt.Sprintf("Invalid User Profile - Name != %s", rProfile), http.StatusBadRequest)
+          return
+        }
 
         if slices.Contains(vault.Users[ruser].Roles, "admin") {
           if _, ok := vault.Users[u]; !ok {
@@ -1252,8 +1295,13 @@ func apiPostHandler(w http.ResponseWriter, r *http.Request) {
         } else {
           http.Error(w, "Insufficient Privileges", http.StatusForbidden)
         }
-      } else if m := regexp.MustCompile(`^/user/(` + rUser + `)$`).FindStringSubmatch(r.URL.Path); m != nil { // Update User
+      } else if m := regexp.MustCompile(`^/user/([^/]+)$`).FindStringSubmatch(r.URL.Path); m != nil { // Update User
         u := strings.ToLower(m[1])
+
+        if !rUser.MatchString(u) {
+          http.Error(w, fmt.Sprintf("Invalid User - Name != %s", rUser), http.StatusBadRequest)
+          return
+        }
 
         if slices.Contains(vault.Users[ruser].Roles, "admin") {
           if ruser != u {
@@ -1287,16 +1335,26 @@ func apiPostHandler(w http.ResponseWriter, r *http.Request) {
 
                     if err := json.Unmarshal(body.Bytes(), &request); err == nil {
                       if len(request.Description) > 0 {
-                        if request.Description != vault.Users[u].Description {
-                          vault.Users[u].Description = request.Description
-                          cflag = true
+                        if u != "root" {
+                          if request.Description != vault.Users[u].Description {
+                            vault.Users[u].Description = request.Description
+                            cflag = true
+                          }
+                        } else {
+                          http.Error(w, "Permission Denied", http.StatusForbidden)
+                          return
                         }
                       }
 
                       if len(request.Roles) > 0 {
-                        if !slices.Equal(request.Roles, vault.Users[u].Roles) {
-                          vault.Users[u].Roles = request.Roles
-                          cflag = true
+                        if u != "root" {
+                          if !slices.Equal(request.Roles, vault.Users[u].Roles) {
+                            vault.Users[u].Roles = request.Roles
+                            cflag = true
+                          }
+                        } else {
+                          http.Error(w, "Permission Denied", http.StatusForbidden)
+                          return
                         }
                       }
 
@@ -1446,9 +1504,18 @@ func apiPostHandler(w http.ResponseWriter, r *http.Request) {
         } else {
           http.Error(w, "Insufficient Privileges", http.StatusForbidden)
         }
-      } else if m := regexp.MustCompile(`^/data/(` + rNamespace + `)/(` + rVariable + `)$`).FindStringSubmatch(r.URL.Path); m != nil { // Create/Update Namespace Variable
+      } else if m := regexp.MustCompile(`^/data/([^/]+)/([^/]+)$`).FindStringSubmatch(r.URL.Path); m != nil { // Create/Update Namespace Variable
         ns := strings.ToLower(m[1])
         k := strings.ToLower(m[2])
+
+        if !rNamespace.MatchString(ns) {
+          http.Error(w, fmt.Sprintf("Invalid Namespace - Name != %s", rNamespace), http.StatusBadRequest)
+          return
+
+        } else if !rVariable.MatchString(k) {
+          http.Error(w, fmt.Sprintf("Invalid Namespace Variable - Name != %s", rVariable), http.StatusBadRequest)
+          return
+        }
 
         if v, ok := vault.Users[ruser].Namespaces[ns]; ok && v == "rw" {
           var request data
@@ -1468,15 +1535,20 @@ func apiPostHandler(w http.ResponseWriter, r *http.Request) {
         } else {
           http.Error(w, "Insufficient Privileges", http.StatusForbidden)
         }
-      } else if m := regexp.MustCompile(`^/data/(` + rNamespace + `)$`).FindStringSubmatch(r.URL.Path); m != nil { // Create/Update Namespace Variables
+      } else if m := regexp.MustCompile(`^/data/([^/]+)$`).FindStringSubmatch(r.URL.Path); m != nil { // Create/Update Namespace Variables
         ns := strings.ToLower(m[1])
+
+        if !rNamespace.MatchString(ns) {
+          http.Error(w, fmt.Sprintf("Invalid Namespace - Name != %s", rNamespace), http.StatusBadRequest)
+          return
+        }
 
         if v, ok := vault.Users[ruser].Namespaces[ns]; ok && v == "rw" {
           var request map[string]*data
 
           if err := json.UnmarshalRead(r.Body, &request, json.RejectUnknownMembers(true)); err == nil {
             for k := range request {
-              if !regexp.MustCompile(`^` + rVariable + `$`).MatchString(k) {
+              if !rVariable.MatchString(k) {
                 http.Error(w, http.StatusText(http.StatusBadRequest), http.StatusBadRequest)
                 return
               }
@@ -1516,8 +1588,13 @@ func apiDeleteHandler(w http.ResponseWriter, r *http.Request) {
 
   if ruser, ok, expired := isAuthenticated(w, r, true); ok {
     if !expired {
-      if m := regexp.MustCompile(`^/namespace/(` + rNamespace + `)$`).FindStringSubmatch(r.URL.Path); m != nil { // Delete Namespace
+      if m := regexp.MustCompile(`^/namespace/([^/]+)$`).FindStringSubmatch(r.URL.Path); m != nil { // Delete Namespace
         ns := strings.ToLower(m[1])
+
+        if !rNamespace.MatchString(ns) {
+          http.Error(w, fmt.Sprintf("Invalid Namespace - Name != %s", rNamespace), http.StatusBadRequest)
+          return
+        }
 
         if slices.Contains(vault.Users[ruser].Roles, "admin") {
           if _, ok := vault.Namespaces[ns]; ok {
@@ -1549,8 +1626,13 @@ func apiDeleteHandler(w http.ResponseWriter, r *http.Request) {
         } else {
           http.Error(w, "Insufficient Privileges", http.StatusForbidden)
         }
-      } else if m := regexp.MustCompile(`^/profile/(` + rProfile + `)$`).FindStringSubmatch(r.URL.Path); m != nil { // Delete User Profile
+      } else if m := regexp.MustCompile(`^/profile/([^/]+)$`).FindStringSubmatch(r.URL.Path); m != nil { // Delete User Profile
         p := strings.ToLower(m[1])
+
+        if !rProfile.MatchString(p) {
+          http.Error(w, fmt.Sprintf("Invalid User Profile - Name != %s", rProfile), http.StatusBadRequest)
+          return
+        }
 
         if slices.Contains(vault.Users[ruser].Roles, "admin") {
           if p != "userpass" {
@@ -1585,8 +1667,13 @@ func apiDeleteHandler(w http.ResponseWriter, r *http.Request) {
         } else {
           http.Error(w, "Insufficient Privileges", http.StatusForbidden)
         }
-      } else if m := regexp.MustCompile(`^/user/(` + rUser + `)$`).FindStringSubmatch(r.URL.Path); m != nil { // Delete User
+      } else if m := regexp.MustCompile(`^/user/([^/]+)$`).FindStringSubmatch(r.URL.Path); m != nil { // Delete User
         u := strings.ToLower(m[1])
+
+        if !rUser.MatchString(u) {
+          http.Error(w, fmt.Sprintf("Invalid User - Name != %s", rUser), http.StatusBadRequest)
+          return
+        }
 
         if slices.Contains(vault.Users[ruser].Roles, "admin") {
           if u != "root" && ruser != u {
@@ -1614,9 +1701,18 @@ func apiDeleteHandler(w http.ResponseWriter, r *http.Request) {
         } else {
           http.Error(w, "Insufficient Privileges", http.StatusForbidden)
         }
-      } else if m := regexp.MustCompile(`^/data/(` + rNamespace + `)/(` + rVariable + `)$`).FindStringSubmatch(r.URL.Path); m != nil { // Delete Namespace Variable
+      } else if m := regexp.MustCompile(`^/data/([^/]+)/([^/]+)$`).FindStringSubmatch(r.URL.Path); m != nil { // Delete Namespace Variable
         ns := strings.ToLower(m[1])
         k := strings.ToLower(m[2])
+
+        if !rNamespace.MatchString(ns) {
+          http.Error(w, fmt.Sprintf("Invalid Namespace - Name != %s", rNamespace), http.StatusBadRequest)
+          return
+
+        } else if !rVariable.MatchString(k) {
+          http.Error(w, fmt.Sprintf("Invalid Namespace Variable - Name != %s", rVariable), http.StatusBadRequest)
+          return
+        }
 
         if v, ok := vault.Users[ruser].Namespaces[ns]; ok && v == "rw" {
           if _, ok := vault.Namespaces[ns][k]; ok {

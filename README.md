@@ -140,7 +140,7 @@ The REST API isn't currently considered stable, so there might be changes to the
 - <a href="#login">Login to Vault</a>
 - <a href="#logout">Logout from Vault</a>
 - <a href="#whoami">Who Am I?</a>
-- <a href="#audit">Get Audit Log</a>
+- <a href="#get_audit">Get Audit Log</a>
 - <a href="#get_profiles">Get User Profiles</a>
 - <a href="#create_ldap_profile">Create LDAP User Profile</a>
 - <a href="#update_ldap_profile">Update LDAP User Profile</a>
@@ -163,7 +163,7 @@ The REST API isn't currently considered stable, so there might be changes to the
 }
 ```
 
-**Response Body (200: OK):**
+**Response Body (200 OK):**
 ```json
 {
   "token": "6b5ee43f-8b0f-4189-9d65-d7e9bf4534da"
@@ -202,7 +202,7 @@ The REST API isn't currently considered stable, so there might be changes to the
 - Admin
 - User
 
-**Response Body (200: OK):**
+**Response Body (200 OK):**
 ```json
 {
   "user": "root",
@@ -219,13 +219,13 @@ The REST API isn't currently considered stable, so there might be changes to the
 
 <hr>
 
-<a name="audit"></a>
+<a name="get_audit"></a>
 :large_orange_diamond: **Get Audit Log** `GET /v1/audit`
 
 **Required Roles:**
 - Admin
 
-**Response Body (200: OK):**
+**Response Body (200 OK):**
 ```json
 {
   "2026-08-24T12:44:00.925439627Z": {
@@ -267,7 +267,7 @@ The REST API isn't currently considered stable, so there might be changes to the
 **Required Roles:**
 - Admin
 
-**Response Body (200: OK):**
+**Response Body (200 OK):**
 ```json
 {
   "<profile>": {
@@ -306,7 +306,7 @@ The REST API isn't currently considered stable, so there might be changes to the
 | Code | Response |
 | :-: | :-- |
 | 200 | OK |
-| 400 | Bad Request |
+| 400 | Bad Request<br />Invalid User Profile Name |
 | 401 | Not Logged In |
 | 403 | Insufficient Privileges<br />Permission Denied |
 | 409 | User Profile Already Exists |
@@ -333,7 +333,7 @@ The REST API isn't currently considered stable, so there might be changes to the
 | :-: | :-- |
 | 200 | OK |
 | 304 | User Profile Not Modified |
-| 400 | Bad Request |
+| 400 | Bad Request<br />Invalid User Profile Name |
 | 401 | Not Logged In |
 | 403 | Insufficient Privileges<br />Permission Denied |
 | 404 | User Profile Not Found |
@@ -351,7 +351,7 @@ The REST API isn't currently considered stable, so there might be changes to the
 | Code | Response |
 | :-: | :-- |
 | 200 | OK |
-| 400 | User Profile In Use |
+| 400 | User Profile In Use<br />Invalid User Profile Name |
 | 401 | Not Logged In |
 | 403 | Insufficient Privileges<br />Permission Denied |
 | 404 | User Profile Not Found |
@@ -359,6 +359,94 @@ The REST API isn't currently considered stable, so there might be changes to the
 
 <hr>
 
+<a name="get_users"></a>
+:large_orange_diamond: **Get Users** `GET /v1/users`
+
+**Required Roles:**
+- Admin
+
+**Response Body (200 OK):**
+```json
+{
+  "root": {
+    "roles": [
+      "admin"
+    ],
+    "description": "Default Admin User",
+    "password": "<password hash>",
+    "last_changed": "2026-12-21T13:55:55.343373Z",
+    "expires": "never",
+    "profile": "userpass",
+    "disabled": false
+  }
+}
+```
+
+**Response Codes:**
+| Code | Response |
+| :-: | :-- |
+| 200 | OK |
+| 401 | Not Logged In |
+| 403 | Insufficient Privileges |
+| 418 | User Password Expired - Password Change Required |
+
+<hr>
+
+<a name="create_ldap_user"></a>
+:large_orange_diamond: **Create LDAP User** `GET /v1/user/<user>/<profile>`
+
+**Required Roles:**
+- Admin
+
+**Request Body:**
+```json
+{
+  "description": "<description>",
+  "roles": ["admin" and/or "user"]
+}
+```
+
+**Response Codes:**
+| Code | Response |
+| :-: | :-- |
+| 200 | OK |
+| 400 | Bad Request<br />Invalid User Name<br />Invalid User Profile Name |
+| 401 | Not Logged In |
+| 403 | Insufficient Privileges |
+| 404 | User Profile Not Found |
+| 409 | User Already Exists |
+| 418 | User Password Expired - Password Change Required |
+
+<hr>
+
+<a name="create_userpass_user"></a>
+:large_orange_diamond: **Create UserPass User** `GET /v1/user/<user>/userpass`
+
+**Required Roles:**
+- Admin
+
+**Request Body:**
+```json
+{
+  "description": "<description>",
+  "roles": ["admin" and/or "user"],
+  "password": "<password>",
+  "expires": "<duration>" or "never",
+  "expired": <true>
+}
+```
+
+**Response Codes:**
+| Code | Response |
+| :-: | :-- |
+| 200 | OK |
+| 400 | Bad Request<br />Invalid User Name |
+| 401 | Not Logged In |
+| 403 | Insufficient Privileges |
+| 409 | User Already Exists |
+| 418 | User Password Expired - Password Change Required |
+
+<hr>
 
 
 
