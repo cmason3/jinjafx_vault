@@ -393,7 +393,7 @@ The REST API isn't currently considered stable, so there might be changes to the
 <hr>
 
 <a name="create_ldap_user"></a>
-:large_orange_diamond: **Create LDAP User** `GET /v1/user/<user>/<profile>`
+:large_orange_diamond: **Create LDAP User** `POST /v1/user/<user>/<profile>`
 
 **Required Roles:**
 - Admin
@@ -402,7 +402,7 @@ The REST API isn't currently considered stable, so there might be changes to the
 ```json
 {
   "description": "<description>",
-  "roles": ["<role>", "..."] // "admin" or "user"
+  "roles": ["admin", "user"]
 }
 ```
 
@@ -420,7 +420,7 @@ The REST API isn't currently considered stable, so there might be changes to the
 <hr>
 
 <a name="create_userpass_user"></a>
-:large_orange_diamond: **Create UserPass User** `GET /v1/user/<user>/userpass`
+:large_orange_diamond: **Create UserPass User** `POST /v1/user/<user>/userpass`
 
 **Required Roles:**
 - Admin
@@ -429,7 +429,7 @@ The REST API isn't currently considered stable, so there might be changes to the
 ```json
 {
   "description": "<description>",
-  "roles": ["<role>", "..."],
+  "roles": ["admin", "user"],
   "password": "<password>",
   "expires": "<duration>|never",
   "expired": true
@@ -448,6 +448,34 @@ The REST API isn't currently considered stable, so there might be changes to the
 
 <hr>
 
+<a name="update_ldap_user"></a>
+:large_orange_diamond: **Update LDAP User** `POST /v1/user/<user>`
+
+**Required Roles:**
+- Admin
+
+**Request Body:**
+```json
+{
+  "description": "<description>",
+  "roles": ["admin", "user"],
+  "profile": "<profile>",
+  "disabled": <true|false>
+}
+```
+
+**Response Codes:**
+| Code | Response |
+| :-: | :-- |
+| 200 | OK |
+| 304 | Not Modified |
+| 400 | Bad Request<br />Invalid User Name |
+| 401 | Not Logged In |
+| 403 | Insufficient Privileges |
+| 404 | User Not Found |
+| 418 | User Password Expired - Password Change Required |
+
+<hr>
 
 
 
