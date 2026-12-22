@@ -137,6 +137,15 @@ There is also a JinjaFx Vault Ansible role that provides a similar `jinjafx_vaul
 
 The REST API isn't currently considered stable, so there might be changes to the public API whilst new features are added. This message will be removed once it is considered stable and no further changes are expected to the API.
 
+<table>
+<tr><td align="left"><a href="#login">Login to Vault</a></td><td align="right"><code>POST /v1/login</code></td></tr>
+</table>
+
+<hr>
+<hr>
+<hr>
+
+
 - <a href="#login">Login to Vault</a> <p align="right">`POST /v1/login`</p>
 - <a href="#logout">Logout from Vault</a> `POST /v1/logout`
 
