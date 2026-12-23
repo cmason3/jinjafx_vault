@@ -282,11 +282,19 @@
       }
     });
 
-    /*
     document.getElementById('api_modal').addEventListener('shown.bs.modal', (e) => {
       document.getElementById('api_url').focus();
     });
 
+    document.getElementById('api_url').addEventListener('input', (e) => {
+      var v = document.getElementById('api_url').value;
+
+      if (v.startsWith('/v1/') === false) {
+        document.getElementById('api_url').value = '/v1/' + v.replace(/^[\/v1]+/, '');
+      }
+    });
+
+    /*
     document.getElementById('api_modal').addEventListener('hidden.bs.modal', (e) => {
       document.getElementById('content').focus();
     });
@@ -294,11 +302,6 @@
     document.getElementById('api_method').addEventListener('change', (e) => {
       sessionStorage.setItem('api_method', e.currentTarget.value);
       buildApiModal(e.currentTarget);
-    });
-
-    document.getElementById('api_url').addEventListener('change', (e) => {
-      let method = document.getElementById('api_method').value;
-      sessionStorage.setItem(method + ':url', document.getElementById('api_url').value);
     });
 
     document.getElementById('api_request').addEventListener('change', (e) => {
@@ -387,6 +390,10 @@
 
     document.getElementById('api').addEventListener('click', (e) => {
       // buildApiModal(document.getElementById('api_method'));
+
+      // build form from input db - check cursor is at end of API url
+
+
       new bootstrap.Modal(document.getElementById('api_modal')).show();
     });
 

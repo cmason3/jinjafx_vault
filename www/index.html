@@ -67,6 +67,19 @@
           </div>
           <div class="modal-body">
             <div class="row">
+              <div class="col-4">
+                <select id="api_query" class="form-select">
+                  <option value="audit">Get Audit Log</option>
+                  <option value="namespace_variable">Create/Update Namespace Variable</option>
+                  <option value="namespace_variables">Create/Update Namespace Variables</option>
+                </select>
+              </div>
+              <div class="col-8">
+                <div class="input-group">
+                  <span id="api_method" class="input-group-text inline fw-bold">POST</span>
+                  <input id="api_url" class="form-control" value="/v1/user/<user>">
+                </div>
+              </div>
               <!--
               <div class="col-2">
                 <select id="api_method" class="form-select">

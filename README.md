@@ -577,6 +577,7 @@ The REST API isn't currently considered stable, so there might be changes to the
 
 **Required Roles:**
 - Admin
+- User
 
 **Example Response (200 OK):**
 ```json
