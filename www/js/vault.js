@@ -1,6 +1,41 @@
 (() => {
   let timeout = 5000;
 
+  let api = {
+    'entries': {
+      'audit': {
+        'role': 'admin',
+        'title': 'Get Audit Log',
+        'method': 'GET',
+        'url': '/v1/audit'
+      },
+      'create_namespace_variable': {
+        'role': 'user',
+        'title': 'Create/Update Namespace Variable',
+        'method': 'POST',
+        'url': '/v1/data/<namespace>/<variable>',
+        'body': {
+          'data': 'value'
+        }
+      },
+      'delete_namespace_variable': {
+        'role': 'user',
+        'title': 'Delete Namespace Variable',
+        'method': 'DELETE',
+        'url': '/v1/data/<namespace>/<variable>'
+      }
+    },
+    'selected': ''
+  };
+
+  for (let k in api['entries']) {
+    api['entries'][k]['_url'] = api['entries'][k]['url'];
+
+    if (api['entries'][k]['method'] === 'POST') {
+      api['entries'][k]['_body'] = JSON.stringify(api['entries'][k]['body'], null, 2);
+    }
+  }
+
   function setStatus(message) {
     s = document.getElementById('status');
     s.innerHTML = message;
@@ -282,6 +317,61 @@
       }
     });
 
+    document.getElementById('api').addEventListener('click', (e) => {
+      let s = document.getElementById('api_select');
+      s.innerHTML = '';
+
+      for (let k in api['entries']) {
+        //if (document.getElementById(api['entries'][k]['role']).classList.contains('disabled') === false) {
+          let option = document.createElement('option');
+
+          if (api['selected'] === k) {
+            option.setAttribute('selected', 'true');
+          }
+
+          option.value = k;
+          option.text = api['entries'][k]['title'];
+          s.add(option);
+        //}
+      }
+
+      document.getElementById('api_select').dispatchEvent(new Event('change'));
+      new bootstrap.Modal(document.getElementById('api_modal')).show();
+    });
+
+    document.getElementById('api_select').addEventListener('change', (e) => {
+      let obj = api['entries'][e.target.value];
+
+      document.getElementById('api_method').innerHTML = obj['method'];
+
+      if (obj['_url'] === '/v1/') {
+        obj['_url'] = obj['url'];
+      }
+      document.getElementById('api_url').value = obj['_url'];
+
+      if (obj['method'] === 'POST') {
+        if (obj['_body'].replaceAll('<br>', '').trim().length === 0) {
+          obj['_body'] = JSON.stringify(obj['body'], null, 2)
+        }
+        document.getElementById('api_request').innerHTML = obj['_body'];
+        document.getElementById('api_request').style.visibility = 'visible';
+        document.getElementById('api_request').contentEditable = true;
+        document.getElementById('api_request').scrollTop = 0;
+
+      } else if (obj['method'] === "GET") {
+        document.getElementById('api_request').innerHTML = '';
+        document.getElementById('api_request').style.visibility = 'visible';
+        document.getElementById('api_request').contentEditable = false;
+
+      } else {
+        document.getElementById('api_request').innerHTML = '';
+        document.getElementById('api_request').style.visibility = 'hidden';
+        document.getElementById('api_request').contentEditable = false;
+      }
+      document.getElementById('api_url').focus();
+      api['selected'] = e.target.value;
+    });
+
     document.getElementById('api_modal').addEventListener('shown.bs.modal', (e) => {
       document.getElementById('api_url').focus();
     });
@@ -292,13 +382,18 @@
       if (v.startsWith('/v1/') === false) {
         document.getElementById('api_url').value = '/v1/' + v.replace(/^[\/v1]+/, '');
       }
+      api['entries'][document.getElementById('api_select').value]['_url'] = document.getElementById('api_url').value;
     });
 
-    /*
     document.getElementById('api_modal').addEventListener('hidden.bs.modal', (e) => {
       document.getElementById('content').focus();
     });
 
+    document.getElementById('api_request').addEventListener('input', (e) => {
+      api['entries'][document.getElementById('api_select').value]['_body'] = document.getElementById('api_request').innerHTML;
+    });
+
+    /*
     document.getElementById('api_method').addEventListener('change', (e) => {
       sessionStorage.setItem('api_method', e.currentTarget.value);
       buildApiModal(e.currentTarget);
@@ -308,6 +403,7 @@
       let method = document.getElementById('api_method').value;
       sessionStorage.setItem(method + ':request', document.getElementById('api_request').value);
     });
+    */
 
     document.getElementById('api_url').addEventListener('keyup', (e) => {
       if ((e.key === 'Enter') && (document.getElementById('api_url').value.trim().length !== 0)) {
@@ -329,9 +425,9 @@
       try {
         if (document.getElementById('api_method').value === 'POST') {
           bootstrap.Modal.getInstance(document.getElementById('api_modal')).hide();
-          body = document.getElementById('api_request').value;
+          body = document.getElementById('api_request').innerHTML;
 
-          fetch('v1/' + document.getElementById('api_url').value, { method: 'POST', body: body, signal: AbortSignal.timeout(timeout) }).then((r) => {
+          fetch(document.getElementById('api_url').value, { method: 'POST', body: body, signal: AbortSignal.timeout(timeout) }).then((r) => {
             if ((r.status === 401) || (r.status === 418)) {
               window.location.reload();
 
@@ -346,7 +442,7 @@
           });
         } else if (document.getElementById('api_method').value === 'DELETE') {
           bootstrap.Modal.getInstance(document.getElementById('api_modal')).hide();
-          fetch('v1/' + document.getElementById('api_url').value, { method: 'DELETE', signal: AbortSignal.timeout(timeout) }).then((r) => {
+          fetch(document.getElementById('api_url').value, { method: 'DELETE', signal: AbortSignal.timeout(timeout) }).then((r) => {
             if ((r.status === 401) || (r.status === 418)) {
               window.location.reload();
 
@@ -360,7 +456,7 @@
             }
           });
         } else {
-          fetch('v1/' + document.getElementById('api_url').value, { method: 'GET', signal: AbortSignal.timeout(timeout) }).then((r) => {
+          fetch(document.getElementById('api_url').value, { method: 'GET', signal: AbortSignal.timeout(timeout) }).then((r) => {
             if ((r.status === 401) || (r.status === 418)) {
               window.location.reload();
 
@@ -372,7 +468,7 @@
 
             } else {
               r.json().then((obj) => {
-                document.getElementById('api_request').value = JSON.stringify(obj, null, 2);
+                document.getElementById('api_request').innerHTML = JSON.stringify(obj, null, 2);
                 document.getElementById('api_request').scrollTop = 0;
               });
             }
@@ -381,20 +477,6 @@
       } catch (error) {
         setStatus(error);
       }
-    });
-
-    document.getElementById('api-help').addEventListener('click', (e) => {
-      window.open('https://github.com/cmason3/jinjafx_vault#rest-api-methods');
-    });
-    */
-
-    document.getElementById('api').addEventListener('click', (e) => {
-      // buildApiModal(document.getElementById('api_method'));
-
-      // build form from input db - check cursor is at end of API url
-
-
-      new bootstrap.Modal(document.getElementById('api_modal')).show();
     });
 
     try {

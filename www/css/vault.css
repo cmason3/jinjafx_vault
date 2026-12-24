@@ -82,3 +82,6 @@ button.inline {
 button.inline:hover {
   opacity: 0.75;
 }
+#api_request {
+  height: 50vh;
+}

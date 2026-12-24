@@ -1763,7 +1763,14 @@ func main() {
     fmt.Fprintf(os.Stderr, "Options:\n")
     fmt.Fprintf(os.Stderr, "  -l[isten] <address>           Listen Address (default is 127.0.0.1)\n")
     fmt.Fprintf(os.Stderr, "  -p[ort] <port>                Listen Port (default is http/8080 or https/8443)\n")
-    fmt.Fprintf(os.Stderr, "  -idle <n(mn|hr)>              Change User Idle Timeout (default is 15mn)\n")
+
+    if debug {
+      fmt.Fprintf(os.Stderr, "  -idle <n(mn|hr)>              Change User Idle Timeout (default is 24hr)\n")
+
+    } else {
+      fmt.Fprintf(os.Stderr, "  -idle <n(mn|hr)>              Change User Idle Timeout (default is 15mn)\n")
+    }
+
     fmt.Fprintf(os.Stderr, "  -rlimit <n/n(mn|hr)>          Change Login Rate Limit (default is 3/15mn)\n")
     fmt.Fprintf(os.Stderr, "  -tls                          Enable Transport Layer Security\n")
     fmt.Fprintf(os.Stderr, "   -tls.crt <vault.crt>         TLS Certificate Chain\n")
@@ -1811,7 +1818,7 @@ func main() {
     return fmt.Errorf("")
   })
 
-  args.idle = 15 * time.Minute
+  args.idle = ternary(debug, 24 * time.Hour, 15 * time.Minute)
   flag.Func("idle", "", func(s string) error {
     if m := regexp.MustCompile(`^([1-9][0-9]*)(mn|hr)$`).FindStringSubmatch(s); m != nil {
       n , _ := strconv.Atoi(m[1])
