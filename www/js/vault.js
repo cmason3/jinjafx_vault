@@ -390,7 +390,7 @@
     });
 
     document.getElementById('api_url').addEventListener('keyup', (e) => {
-      if ((e.key === 'Enter') && (document.getElementById('api_url').value.trim().length !== 0)) {
+      if ((e.key === 'Enter') && (document.getElementById('api_url').value !== '/v1/')) {
         if (document.getElementById('api_method').innerHTML === 'POST') {
           document.getElementById('api_request').focus();
 
@@ -401,7 +401,7 @@
     });
 
     document.getElementById('api_submit').addEventListener('click', (e) => {
-      if (document.getElementById('api_url').value.trim().length === 0) {
+      if (document.getElementById('api_url').value === '/v1/') {
         document.getElementById('api_url').focus();
         return;
       }
