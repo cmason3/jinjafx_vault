@@ -1,13 +1,27 @@
 (() => {
   let timeout = 5000;
 
+  // get_namespaces - both roles
+
   let api = {
     'entries': {
-      'audit': {
+      'get_audit_log': {
         'role': 'admin',
         'title': 'Get Audit Log',
         'method': 'GET',
         'url': '/v1/audit'
+      },
+      'get_user_profiles': {
+        'role': 'admin',
+        'title': 'Get User Profiles',
+        'method': 'GET',
+        'url': '/v1/profiles'
+      },
+      'get_users': {
+        'role': 'admin',
+        'title': 'Get Users',
+        'method': 'GET',
+        'url': '/v1/users'
       },
       'create_namespace_variable': {
         'role': 'user',
@@ -243,44 +257,6 @@
     }
   }
 
-  /*
-  function buildApiModal(e) {
-    let method = sessionStorage.getItem('api_method');
-    if (!method) method = e.value;
-
-    let url = sessionStorage.getItem(method + ':url');
-    let request = sessionStorage.getItem(method + ':request');
-
-    if (url) {
-      document.getElementById('api_url').value = url;
-
-    } else {
-      document.getElementById('api_url').value = 'data/<namespace>/<variable>';
-    }
-
-    if (method === 'POST') {
-      if (request) {
-        document.getElementById('api_request').value = request;
-
-      } else {
-        document.getElementById('api_request').value = JSON.stringify({ 'data': '<value>' }, null, 2);
-      }
-      document.getElementById('api_request').readOnly = false;
-      document.getElementById('api_request').disabled = false;
-
-    } else if (method === 'GET') {
-      document.getElementById('api_request').readOnly = true;
-      document.getElementById('api_request').disabled = false;
-      document.getElementById('api_request').value = '';
-
-    } else {
-      document.getElementById('api_request').disabled = true;
-      document.getElementById('api_request').value = '';
-    }
-    document.getElementById('api_url').focus();
-  }
-  */
-
   window.addEventListener('load', (e) => {
     document.getElementById('admin').addEventListener('click', (e) => {
       if (sessionStorage.getItem('active') !== 'admin') {
@@ -322,7 +298,7 @@
       s.innerHTML = '';
 
       for (let k in api['entries']) {
-        //if (document.getElementById(api['entries'][k]['role']).classList.contains('disabled') === false) {
+        if (document.getElementById(api['entries'][k]['role']).classList.contains('disabled') === false) {
           let option = document.createElement('option');
 
           if (api['selected'] === k) {
@@ -332,7 +308,7 @@
           option.value = k;
           option.text = api['entries'][k]['title'];
           s.add(option);
-        //}
+        }
       }
 
       document.getElementById('api_select').dispatchEvent(new Event('change'));
@@ -392,18 +368,6 @@
     document.getElementById('api_request').addEventListener('input', (e) => {
       api['entries'][document.getElementById('api_select').value]['_body'] = document.getElementById('api_request').innerHTML;
     });
-
-    /*
-    document.getElementById('api_method').addEventListener('change', (e) => {
-      sessionStorage.setItem('api_method', e.currentTarget.value);
-      buildApiModal(e.currentTarget);
-    });
-
-    document.getElementById('api_request').addEventListener('change', (e) => {
-      let method = document.getElementById('api_method').value;
-      sessionStorage.setItem(method + ':request', document.getElementById('api_request').value);
-    });
-    */
 
     document.getElementById('api_url').addEventListener('keyup', (e) => {
       if ((e.key === 'Enter') && (document.getElementById('api_url').value.trim().length !== 0)) {
