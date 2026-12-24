@@ -17,6 +17,26 @@
         'method': 'GET',
         'url': '/v1/profiles'
       },
+      'create_ldap_profile': {
+        'role': 'admin',
+        'title': 'Create LDAP User Profile',
+        'method': 'POST',
+        'url': '/v1/profile/<profile>/ldap',
+        'body': {
+          'ldap_server': '&lt;ldap_server&gt;',
+          'ldap_domain': '&lt;ldap_domain&gt;'
+        }
+      },
+      'update_ldap_profile': {
+        'role': 'admin',
+        'title': 'Update LDAP User Profile',
+        'method': 'POST',
+        'url': '/v1/profile/<profile>',
+        'body': {
+          'ldap_server': '&lt;ldap_server&gt;',
+          'ldap_domain': '&lt;ldap_domain&gt;'
+        }
+      },
       'get_users': {
         'role': 'admin',
         'title': 'Get Users',
@@ -371,7 +391,7 @@
 
     document.getElementById('api_url').addEventListener('keyup', (e) => {
       if ((e.key === 'Enter') && (document.getElementById('api_url').value.trim().length !== 0)) {
-        if (document.getElementById('api_method').value === 'POST') {
+        if (document.getElementById('api_method').innerHTML === 'POST') {
           document.getElementById('api_request').focus();
 
         } else {
@@ -387,7 +407,7 @@
       }
 
       try {
-        if (document.getElementById('api_method').value === 'POST') {
+        if (document.getElementById('api_method').innerHTML === 'POST') {
           bootstrap.Modal.getInstance(document.getElementById('api_modal')).hide();
           body = document.getElementById('api_request').innerHTML;
 
@@ -404,7 +424,7 @@
               buildPage();
             }
           });
-        } else if (document.getElementById('api_method').value === 'DELETE') {
+        } else if (document.getElementById('api_method').innerHTML === 'DELETE') {
           bootstrap.Modal.getInstance(document.getElementById('api_modal')).hide();
           fetch(document.getElementById('api_url').value, { method: 'DELETE', signal: AbortSignal.timeout(timeout) }).then((r) => {
             if ((r.status === 401) || (r.status === 418)) {
